@@ -15,3 +15,8 @@ export interface CheckResult {
   score: number;
   issues: Issue[];
 }
+
+/** How one check of an audit ended. */
+export type CheckOutcome =
+  | { type: CheckType; status: "completed"; result: CheckResult }
+  | { type: CheckType; status: "failed"; error: string };

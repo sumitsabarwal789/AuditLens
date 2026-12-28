@@ -2,7 +2,7 @@
 
 An MCP server that checks a web page for speed, accessibility, SEO and broken links, then says what to fix first.
 
-**Status:** the database and the performance check are ready. The other checks, the worker and the MCP tools are not built yet.
+**Status:** the database, the performance check and the worker are ready. The other checks and the MCP tools are not built yet.
 
 ## Setup
 
@@ -22,6 +22,21 @@ npm run check -- https://example.com
 
 It opens the page in a hidden Chrome window and prints the score and issues as JSON. Private addresses such as localhost are refused.
 
+## Try the worker
+
+Start the worker in one terminal and leave it running. Run only one worker at a time.
+
+```bash
+npm run worker
+```
+
+In another terminal, queue a page. This prints an audit ID, which you use to get the saved report:
+
+```bash
+npm run queue -- https://example.com
+npm run report -- <audit ID>
+```
+
 ## How it works
 
 ```
@@ -37,6 +52,7 @@ The server saves a job and answers at once. The worker does the slow testing and
 | `src/server.ts` | The MCP server the AI app connects to |
 | `src/worker.ts` | Runs waiting audits |
 | `src/check.ts` | Runs the performance check once, without MCP |
+| `src/cli.ts` | Queues an audit or prints its report, without MCP |
 | `src/tools/` | One file per MCP tool |
 | `src/checks/` | One file per type of test |
 | `src/core/` | Running audits, priorities and URL safety |
@@ -48,7 +64,7 @@ The server saves a job and answers at once. The worker does the slow testing and
 
 - [x] 1. Project and database
 - [x] 2. URL safety and the Lighthouse check, without MCP
-- [ ] 3. Worker and saved results
+- [x] 3. Worker and saved results
 - [ ] 4. MCP server with the first three tools
 - [ ] 5. Other checks, priorities and `compare_audits`
 - [ ] 6. More tests and docs
