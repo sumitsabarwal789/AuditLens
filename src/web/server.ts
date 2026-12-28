@@ -13,24 +13,27 @@ import { compareReports } from "../core/compareReports.js";
 import { assertPublicUrl } from "../core/urlSafety.js";
 import {
   canSeeAudit,
+  countUnfinishedAudits,
   createAudit,
   getPreviousAuditId,
   getReport,
   listAudits,
   type User,
 } from "../db/queries.js";
-import { getUser, LoginTries, logIn, logOut, signUp } from "./accounts.js";
+import { getUser, logIn, logOut, signUp } from "./accounts.js";
 import type { AuditDetails, AuditSummary, Me } from "./apiTypes.js";
 import { HttpError, readJson } from "./http.js";
+import { createLimits, getAddress, type Limits } from "./limits.js";
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
+const MAX_UNFINISHED = 10; // audits run one at a time, so one person could keep the others waiting
 
 type PageFiles = Map<string, { type: string; content: Buffer }>;
 
 /** Without a folder with the built page, it only serves the data. */
 export function createWebServer(db: DatabaseSync, pageFolder?: string): Server {
   const files: PageFiles = pageFolder ? readPage(pageFolder) : new Map();
-  const tries = new LoginTries();
+  const limits = createLimits();
   return createServer(async (req, res) => {
     // Reports contain text from the audited sites, so the page may only run its own script.
     res.setHeader(
@@ -39,9 +42,14 @@ export function createWebServer(db: DatabaseSync, pageFolder?: string): Server {
         "font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     );
     res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("x-frame-options", "DENY"); // for browsers that do not know frame-ancestors
+    res.setHeader("referrer-policy", "no-referrer");
+    res.setHeader("cross-origin-opener-policy", "same-origin");
+    res.setHeader("cross-origin-resource-policy", "same-origin");
+    res.setHeader("permissions-policy", "camera=(), geolocation=(), microphone=(), payment=()");
     res.setHeader("cache-control", "no-store");
     try {
-      await handle(db, files, tries, req, res);
+      await handle(db, files, limits, req, res);
     } catch (error) {
       const isExpected = error instanceof HttpError;
       if (!isExpected) console.error(error);
@@ -54,21 +62,27 @@ export function createWebServer(db: DatabaseSync, pageFolder?: string): Server {
 async function handle(
   db: DatabaseSync,
   files: PageFiles,
-  tries: LoginTries,
+  limits: Limits,
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
   assertFromThisComputer(req);
   const path = (req.url ?? "/").split("?")[0] ?? "/";
+  if (path.startsWith("/api/")) {
+    assertFromThisPage(req);
+    if (!limits.requestsByAddress.add(getAddress(req))) {
+      throw new HttpError(429, "Too many requests. Wait a minute and try again.");
+    }
+  }
 
   if (req.method === "POST") {
     switch (path) {
       case "/api/audits":
         return sendJson(res, 201, { id: await startAudit(db, req) });
       case "/api/signup":
-        return sendJson(res, 201, toMe(await signUp(db, req, res)));
+        return sendJson(res, 201, toMe(await signUp(db, limits, req, res)));
       case "/api/login":
-        return sendJson(res, 200, toMe(await logIn(db, tries, req, res)));
+        return sendJson(res, 200, toMe(await logIn(db, limits, req, res)));
       case "/api/logout":
         await readJson(req);
         logOut(db, req, res);
@@ -118,6 +132,15 @@ function assertFromThisComputer({ headers }: IncomingMessage): void {
   }
 }
 
+// Browsers say which page a request comes from, also when they send no origin. Pages on other ports
+// of this computer count as other pages, although the browser sends them the same cookies.
+function assertFromThisPage({ headers }: IncomingMessage): void {
+  const from = headers["sec-fetch-site"];
+  if (from !== undefined && from !== "same-origin" && from !== "none") {
+    throw new HttpError(403, "Other websites cannot use AuditLens");
+  }
+}
+
 async function startAudit(db: DatabaseSync, req: IncomingMessage): Promise<string> {
   const { url: text } = await readJson(req);
   if (typeof text !== "string") throw new HttpError(400, "Send the address as text.");
@@ -130,6 +153,9 @@ async function startAudit(db: DatabaseSync, req: IncomingMessage): Promise<strin
     await assertPublicUrl(url);
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : String(error));
+  }
+  if (countUnfinishedAudits(db, user.id) >= MAX_UNFINISHED) {
+    throw new HttpError(429, `You have ${MAX_UNFINISHED} audits waiting. Wait until one is done.`);
   }
   return createAudit(db, url, user.id);
 }

@@ -108,6 +108,43 @@ test("other websites cannot start audits", async () => {
   expect(claimNextAudit(db)).toBeUndefined();
 });
 
+test.each([
+  ["cross-site", 403],
+  ["same-site", 403], // another port of this computer
+  ["same-origin", 200],
+])("answers a %s request for data with %i", async (site, status) => {
+  const headers = { cookie, "sec-fetch-site": site };
+  // fetch does not let a program set this header.
+  const answer = (path: string) =>
+    new Promise((done) => {
+      request({ host: "127.0.0.1", port, path, headers }, (res) => {
+        res.resume();
+        done(res.statusCode);
+      }).end();
+    });
+  expect(await answer("/api/audits")).toBe(status);
+  expect(await answer("/")).toBe(200); // a link to the page keeps working
+});
+
+test("a person can have ten unfinished audits", async () => {
+  const start = () => post(JSON.stringify({ url: "93.184.215.14" }));
+  for (let i = 0; i < 10; i++) expect((await start()).status).toBe(201);
+  expect((await start()).status).toBe(429);
+  finishAudit(db, claimNextAudit(db)!.id);
+  expect((await start()).status).toBe(201);
+});
+
+test("stops a flood of requests", async () => {
+  const statuses = [];
+  for (let i = 0; i < 601; i++) {
+    const response = await get("/api/nope");
+    await response.text();
+    statuses.push(response.status);
+  }
+  expect(statuses.indexOf(429)).toBe(600);
+  expect((await get("/")).status).toBe(200);
+}, 30_000);
+
 test("does not answer under another host name", async () => {
   const status = await new Promise((done) => {
     request({ host: "127.0.0.1", port, headers: { host: "evil.example" } }, (res) => {

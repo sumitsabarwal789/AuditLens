@@ -62,6 +62,13 @@ export function createAudit(
   return id;
 }
 
+/** Counts this person's audits that are waiting or running. */
+export function countUnfinishedAudits(db: DatabaseSync, userId: number): number {
+  const sql = `SELECT count(*) AS count FROM audits
+               WHERE owner_id = ? AND status IN ('queued', 'running')`;
+  return Number(db.prepare(sql).get(userId)?.count);
+}
+
 /** Marks the oldest waiting audit as running and returns it. One statement, so no audit is claimed twice. */
 export function claimNextAudit(db: DatabaseSync): { id: string; url: string } | undefined {
   const row = db

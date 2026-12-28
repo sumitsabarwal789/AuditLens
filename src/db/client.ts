@@ -1,5 +1,5 @@
 // Opens the database and creates any missing tables.
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,12 @@ export function getDbPath(): string {
 }
 
 export function openDatabase(path = getDbPath()): DatabaseSync {
-  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+  if (path !== ":memory:") {
+    mkdirSync(dirname(path), { recursive: true });
+    // Creates a missing file that other people on this computer cannot read. SQLite gives the files
+    // it adds next to it the same rights. On Windows, the rights of the folder count instead.
+    writeFileSync(path, "", { flag: "a", mode: 0o600 });
+  }
 
   const db = new DatabaseSync(path);
   // The server and the worker use the same file at the same time:

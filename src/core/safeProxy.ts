@@ -1,9 +1,9 @@
 // A small local proxy that Chrome sends all its traffic through. It refuses private addresses, so
 // a page's scripts, images and redirects cannot reach them either.
 import { Agent, createServer, request } from "node:http";
-import { type AddressInfo, connect, type LookupFunction } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 import type { Duplex } from "node:stream";
-import { resolvePublicHost } from "./urlSafety.js";
+import { resolvePublicHost, useOnly } from "./urlSafety.js";
 
 export interface SafeProxy {
   port: number;
@@ -85,16 +85,6 @@ export async function startSafeProxy(resolveHost = resolvePublicHost): Promise<S
       server.close();
       agent.destroy();
     },
-  };
-}
-
-// Connects to the addresses that were just checked. A second lookup could give a different answer.
-function useOnly(addresses: { address: string; family: number }[]): LookupFunction {
-  return (_host, options, callback) => {
-    const first = addresses[0];
-    if (options.all) callback(null, addresses);
-    else if (first) callback(null, first.address, first.family);
-    else callback(new Error("No address"), "");
   };
 }
 

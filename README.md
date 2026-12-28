@@ -102,9 +102,9 @@ AuditLens only opens public web pages. It refuses localhost, private networks an
 
 Chrome sends all its traffic through a small proxy on your computer (`src/core/safeProxy.ts`). The proxy refuses private addresses too, so a page's scripts, images and redirects cannot reach your router or other local services.
 
-One small gap is left. AuditLens also makes a few simple requests without Chrome: to follow a page's redirects and to test its links. It checks each address just before opening it, so a hostile site that changes its address in that moment could still get a request sent to a private address. The answer is never shown, only whether the link works. Close this gap before you let strangers submit pages.
+AuditLens also makes a few simple requests without Chrome: to follow a page's redirects and to test its links. They connect to the exact address that was checked, so a hostile site cannot switch to a private one in between.
 
-Passwords are saved as slow, salted hashes (scrypt), and logins only as hashes. After ten wrong passwords in a row, an email address has to wait 15 minutes. Accounts keep people apart on the web page only: anyone who can open the database file, or use the MCP server on your computer, can read every audit. Before you put AuditLens online, it also needs https, a `Secure` login cookie, email confirmation and a limit on new accounts.
+Passwords are saved as slow, salted hashes (scrypt), and logins only as hashes. After ten wrong passwords in a row, an email address has to wait 15 minutes. There are also limits on logins, new accounts and requests in total, and each person can have ten unfinished audits. Accounts keep people apart on the web page only: anyone who can open the database file, or use the MCP server on your computer, can read every audit. Before you put AuditLens online, it also needs https, a `Secure` login cookie, email confirmation, a way to reset passwords, and limits that know each visitor's own address if it runs behind another server.
 
 ## If something goes wrong
 

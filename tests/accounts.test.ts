@@ -94,6 +94,13 @@ test("stops guessing a password after ten tries", async () => {
   expect((await post("/api/login", ana)).status).toBe(429);
 }, 30_000);
 
+test("limits new accounts", async () => {
+  const join = (n: number) => post("/api/signup", { ...ana, email: `ana${n}@example.com` });
+  const first = await Promise.all(Array.from({ length: 10 }, (_, n) => join(n)));
+  expect(first.every(({ status }) => status === 201)).toBe(true);
+  expect((await join(10)).status).toBe(429);
+}, 30_000);
+
 test("keeps passwords and logins out of the database, and the cookie out of scripts", async () => {
   const response = await post("/api/signup", ana);
   const saved = JSON.stringify([
