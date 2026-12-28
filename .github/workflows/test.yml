@@ -1,0 +1,31 @@
+# Runs the type check and the tests on GitHub after every push.
+name: Test
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # a failure on one system says nothing about the other
+      matrix:
+        include:
+          - os: windows-latest
+            node: 24
+          - os: ubuntu-latest
+            node: 22 # the oldest version that package.json allows
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # One test opens Chrome, which GitHub's machines already have.
+      - run: npm test

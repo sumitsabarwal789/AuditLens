@@ -121,6 +121,8 @@ npm run typecheck
 
 One test opens Chrome for a moment, to check that a page cannot reach private addresses. No test needs the internet.
 
+GitHub runs the same commands on Windows and Linux after every push (`.github/workflows/test.yml`).
+
 ## How it works
 
 ```
