@@ -44,21 +44,21 @@ const cookieOf = (response: Response) => response.headers.get("set-cookie")?.spl
 const signUp = async (person: typeof ana) => cookieOf(await post("/api/signup", person));
 
 test("signing up logs you in, and logging out ends it", async () => {
-  expect(await get("/api/me")).toEqual({ user: null });
+  expect(await get("/api/me")).toMatchObject({ user: null });
   const response = await post("/api/signup", { ...ana, email: " Ana@Example.com " });
   expect(response.status).toBe(201);
   const cookie = cookieOf(response);
-  expect(await get("/api/me", cookie)).toEqual({ user: { email: "ana@example.com" } });
+  expect(await get("/api/me", cookie)).toMatchObject({ user: { email: "ana@example.com" } });
 
   await post("/api/logout", {}, cookie);
-  expect(await get("/api/me", cookie)).toEqual({ user: null });
+  expect(await get("/api/me", cookie)).toMatchObject({ user: null });
 });
 
 test("logs in with the right password only", async () => {
   await signUp(ana);
   const response = await post("/api/login", { ...ana, email: "ANA@example.com" });
   expect(response.status).toBe(200);
-  expect(await get("/api/me", cookieOf(response))).toEqual({ user: { email: ana.email } });
+  expect(await get("/api/me", cookieOf(response))).toMatchObject({ user: { email: ana.email } });
 
   // The same answer for both, so it does not reveal who has an account.
   const wrong = await post("/api/login", { ...ana, password: "wrong horse" });
@@ -115,7 +115,7 @@ test("keeps passwords and logins out of the database, and the cookie out of scri
 test("a login ends after a month", async () => {
   const cookie = await signUp(ana);
   db.exec("UPDATE sessions SET expires_at = datetime('now', '-1 second')");
-  expect(await get("/api/me", cookie)).toEqual({ user: null });
+  expect(await get("/api/me", cookie)).toMatchObject({ user: null });
 });
 
 test("audits need an account", async () => {

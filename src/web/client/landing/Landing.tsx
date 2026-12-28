@@ -35,12 +35,21 @@ interface Props {
   startForm: ReactNode;
   themeToggle: ReactNode;
   user: Me["user"];
+  /** Whether audits also work without an account. */
+  allowsGuests: boolean;
   onOpenAccount: () => void;
   /** The audit that "Your audits" opens. Missing when there are none yet. */
   newestId: string | undefined;
 }
 
-export function Landing({ startForm, themeToggle, user, onOpenAccount, newestId }: Props) {
+export function Landing({
+  startForm,
+  themeToggle,
+  user,
+  allowsGuests,
+  onOpenAccount,
+  newestId,
+}: Props) {
   return (
     <div className="landing">
       <header className="menu-bar">
@@ -62,7 +71,8 @@ export function Landing({ startForm, themeToggle, user, onOpenAccount, newestId 
           <AccountButton user={user} onOpen={onOpenAccount} />
           {newestId && (
             <a className="with-arrow" href={`#${newestId}`}>
-              Your audits
+              {/* A guest may only have the samples. */}
+              {allowsGuests && !user ? "See reports" : "Your audits"}
             </a>
           )}
         </div>
@@ -75,7 +85,7 @@ export function Landing({ startForm, themeToggle, user, onOpenAccount, newestId 
             <h1>Find out what to fix first on any web page</h1>
             <p>
               Paste a link. AuditLens tests the page’s speed, accessibility, SEO and links, and puts
-              the problems in order.
+              the problems in order.{allowsGuests && " No account needed."}
             </p>
             {startForm}
           </div>

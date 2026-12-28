@@ -12,17 +12,32 @@ const texts = {
   },
 } as const;
 
+// For when audits also work without an account.
+const guestIntros = {
+  login: "Log in to see your reports. Those you made as a guest move to your account.",
+  signup: "An account keeps the reports you made as a guest. A forgotten password cannot be reset.",
+};
+
 interface Props {
   isOpen: boolean;
   user: Me["user"];
   /** Someone wanted to run an audit, which continues after logging in. */
   isForAudit: boolean;
+  /** Whether audits also work without an account. */
+  allowsGuests: boolean;
   onClose: () => void;
   /** Called with the person who logged in, or with null after logging out. */
   onChange: (user: Me["user"]) => void;
 }
 
-export function AccountCard({ isOpen, user, isForAudit, onClose, onChange }: Props) {
+export function AccountCard({
+  isOpen,
+  user,
+  isForAudit,
+  allowsGuests,
+  onClose,
+  onChange,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<keyof typeof texts>("login");
@@ -110,8 +125,10 @@ export function AccountCard({ isOpen, user, isForAudit, onClose, onChange }: Pro
           <>
             {isLeaving ? (
               <p id="logout-warning">
-                You cannot run audits or see your reports until you log in again. Nothing is
-                deleted.
+                {allowsGuests
+                  ? "You cannot see your reports until you log in again. "
+                  : "You cannot run audits or see your reports until you log in again. "}
+                Nothing is deleted.
               </p>
             ) : (
               <p>
@@ -146,7 +163,13 @@ export function AccountCard({ isOpen, user, isForAudit, onClose, onChange }: Pro
           </>
         ) : (
           <>
-            <p>{isForAudit ? "Log in or sign up to run this audit." : text.intro}</p>
+            <p>
+              {isForAudit
+                ? "Log in or sign up to run this audit."
+                : allowsGuests
+                  ? guestIntros[mode]
+                  : text.intro}
+            </p>
             <div className="modes">
               {(["login", "signup"] as const).map((name) => (
                 <button

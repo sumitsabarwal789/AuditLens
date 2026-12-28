@@ -28,6 +28,21 @@ To change the page itself, use `npm run dev` instead. It opens on another addres
 
 Set `AUDITLENS_WEB_PORT` in `.env` to use another port.
 
+## Put it online
+
+The `Dockerfile` holds everything for a server on the internet, with Chromium, and `railway.json` the settings for [Railway](https://railway.com). In Railway:
+
+1. Make a service from this repository.
+2. Add a volume to it with the mount path `/data`. It keeps the database, which would otherwise be lost with every update.
+3. Under Settings, Networking, generate a domain. Deploy again if AuditLens started before it had one.
+4. Limit the memory to 2 GB and set a spending limit, so that a heavy page cannot cost much.
+
+On another host, set `AUDITLENS_PUBLIC_URL` to the full address, such as `https://example.com`. The host must handle https and send each visitor's address in the `X-Real-IP` header, replacing any that the visitor sent.
+
+Online, visitors can run audits without an account. Only their browser can open those, for 30 days. If they sign up or log in, the audits move to their account. Each guest or account can have two unfinished audits, each network address can start five an hour, and the site runs at most 100 a day. Everyone sees three sample reports, which are made at the first start.
+
+Speed scores are often lower than on your own computer, because a small server is slower.
+
 ## Connect an AI app
 
 Add this to the app's MCP settings, with your own path to this folder in all three places:
@@ -104,7 +119,9 @@ Chrome sends all its traffic through a small proxy on your computer (`src/core/s
 
 AuditLens also makes a few simple requests without Chrome: to follow a page's redirects and to test its links. They connect to the exact address that was checked, so a hostile site cannot switch to a private one in between.
 
-Passwords are saved as slow, salted hashes (scrypt), and logins only as hashes. After ten wrong passwords in a row, an email address has to wait 15 minutes. There are also limits on logins, new accounts and requests in total, and each person can have ten unfinished audits. Accounts keep people apart on the web page only: anyone who can open the database file, or use the MCP server on your computer, can read every audit. Before you put AuditLens online, it also needs https, a `Secure` login cookie, email confirmation, a way to reset passwords, and limits that know each visitor's own address if it runs behind another server.
+Passwords are saved as slow, salted hashes (scrypt), and logins only as hashes. After ten wrong passwords in a row, an email address has to wait 15 minutes. There are also limits on logins, new accounts and requests in total, and each person can have ten unfinished audits. Accounts keep people apart on the web page only: anyone who can open the database file, or use the MCP server on your computer, can read every audit.
+
+Online, logins only work over https. Chromium cannot use its own sandbox in a container, so it runs as a user who cannot read the database (`docker/chrome.sh`). There is no email confirmation and no way to reset a password, so add those before people depend on their accounts.
 
 ## If something goes wrong
 
@@ -157,6 +174,7 @@ The server saves a job and answers at once. The worker does the slow testing and
 | `src/core/` | Running audits, priorities and URL safety |
 | `src/db/` | Database tables and queries |
 | `tests/` | Automated tests |
+| `Dockerfile`, `docker/` | For running it on a server |
 | `data/` | The database file (not committed) |
 
 ## Build order

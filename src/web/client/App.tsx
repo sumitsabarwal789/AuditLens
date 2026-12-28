@@ -20,6 +20,7 @@ export function App() {
   const [startError, setStartError] = useState("");
   const [isStarting, setIsStarting] = useState(false);
   const [user, setUser] = useState<Me["user"]>(null);
+  const [allowsGuests, setAllowsGuests] = useState(false);
   // A page to audit that is waiting for someone to log in.
   const [waitingUrl, setWaitingUrl] = useState<string>();
   const [isCardOpen, setIsCardOpen] = useState(false);
@@ -32,13 +33,16 @@ export function App() {
   useEffect(() => {
     // If the server cannot be reached, the form says so.
     getMe().then(
-      (me) => setUser(me.user),
+      (me) => {
+        setUser(me.user);
+        setAllowsGuests(me.allowsGuests);
+      },
       () => {},
     );
   }, []);
   useEffect(() => {
-    if (user) loadAudits();
-  }, [user, loadAudits]);
+    if (user || allowsGuests) loadAudits();
+  }, [user, allowsGuests, loadAudits]);
   const { audit, error } = useAudit(id, user?.email, loadAudits);
 
   // An audit opens at the top, also when it was started further down the landing page.
@@ -85,6 +89,7 @@ export function App() {
       isOpen={isCardOpen}
       user={user}
       isForAudit={waitingUrl !== undefined}
+      allowsGuests={allowsGuests}
       onClose={() => {
         setIsCardOpen(false);
         setWaitingUrl(undefined);
@@ -99,6 +104,7 @@ export function App() {
           startForm={startForm}
           themeToggle={themeToggle}
           user={user}
+          allowsGuests={allowsGuests}
           onOpenAccount={() => setIsCardOpen(true)}
           newestId={audits[0]?.id}
         />

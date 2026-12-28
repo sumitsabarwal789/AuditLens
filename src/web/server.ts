@@ -1,5 +1,6 @@
-// Serves the web page and the data it shows. Meant for this computer only.
-// Audits need an account. People see their own, and those of the AI apps on this computer.
+// Serves the web page and the data it shows, on this computer or on the internet.
+// On this computer, audits need an account. On the internet, visitors can also run them as guests.
+// People see their own, and those that were started without an account, such as by an AI app.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -13,6 +14,7 @@ import { compareReports } from "../core/compareReports.js";
 import { assertPublicUrl } from "../core/urlSafety.js";
 import {
   canSeeAudit,
+  countQueue,
   countUnfinishedAudits,
   createAudit,
   getPreviousAuditId,
@@ -20,20 +22,29 @@ import {
   listAudits,
   type User,
 } from "../db/queries.js";
-import { getUser, logIn, logOut, signUp } from "./accounts.js";
+import { getUser, logIn, logOut, signUp, startAsGuest } from "./accounts.js";
 import type { AuditDetails, AuditSummary, Me } from "./apiTypes.js";
 import { HttpError, readJson } from "./http.js";
-import { createLimits, getAddress, type Limits } from "./limits.js";
+import { createSite, getAddress, type Site } from "./limits.js";
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
-const MAX_UNFINISHED = 10; // audits run one at a time, so one person could keep the others waiting
+// Audits run one at a time, so one person could keep the others waiting.
+const MAX_UNFINISHED = { local: 10, public: 2 };
+const MAX_QUEUE = 15; // on the internet
 
 type PageFiles = Map<string, { type: string; content: Buffer }>;
 
-/** Without a folder with the built page, it only serves the data. */
-export function createWebServer(db: DatabaseSync, pageFolder?: string): Server {
+/**
+ * Without a folder with the built page, it only serves the data. Without a public origin, such as
+ * https://example.com, it only answers this computer.
+ */
+export function createWebServer(
+  db: DatabaseSync,
+  pageFolder?: string,
+  publicOrigin?: string,
+): Server {
   const files: PageFiles = pageFolder ? readPage(pageFolder) : new Map();
-  const limits = createLimits();
+  const site = createSite(publicOrigin);
   return createServer(async (req, res) => {
     // Reports contain text from the audited sites, so the page may only run its own script.
     res.setHeader(
@@ -48,8 +59,9 @@ export function createWebServer(db: DatabaseSync, pageFolder?: string): Server {
     res.setHeader("cross-origin-resource-policy", "same-origin");
     res.setHeader("permissions-policy", "camera=(), geolocation=(), microphone=(), payment=()");
     res.setHeader("cache-control", "no-store");
+    if (publicOrigin) res.setHeader("strict-transport-security", "max-age=31536000");
     try {
-      await handle(db, files, limits, req, res);
+      await handle(db, files, site, req, res);
     } catch (error) {
       const isExpected = error instanceof HttpError;
       if (!isExpected) console.error(error);
@@ -62,15 +74,17 @@ export function createWebServer(db: DatabaseSync, pageFolder?: string): Server {
 async function handle(
   db: DatabaseSync,
   files: PageFiles,
-  limits: Limits,
+  site: Site,
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
-  assertFromThisComputer(req);
   const path = (req.url ?? "/").split("?")[0] ?? "/";
+  // The host asks this under a name of its own, to know whether AuditLens runs.
+  if (path === "/health") return sendJson(res, 200, { ok: true });
+  assertExpectedHost(site, req);
   if (path.startsWith("/api/")) {
     assertFromThisPage(req);
-    if (!limits.requestsByAddress.add(getAddress(req))) {
+    if (!site.limits.requestsByAddress.add(getAddress(site, req))) {
       throw new HttpError(429, "Too many requests. Wait a minute and try again.");
     }
   }
@@ -78,15 +92,15 @@ async function handle(
   if (req.method === "POST") {
     switch (path) {
       case "/api/audits":
-        return sendJson(res, 201, { id: await startAudit(db, req) });
+        return sendJson(res, 201, { id: await startAudit(db, site, req, res) });
       case "/api/signup":
-        return sendJson(res, 201, toMe(await signUp(db, limits, req, res)));
+        return sendJson(res, 201, toMe(site, await signUp(db, site, req, res)));
       case "/api/login":
-        return sendJson(res, 200, toMe(await logIn(db, limits, req, res)));
+        return sendJson(res, 200, toMe(site, await logIn(db, site, req, res)));
       case "/api/logout":
         await readJson(req);
-        logOut(db, req, res);
-        return sendJson(res, 200, toMe(undefined));
+        logOut(db, site, req, res);
+        return sendJson(res, 200, toMe(site, undefined));
     }
   }
   if (req.method !== "GET") throw new HttpError(405, "Method not allowed");
@@ -97,14 +111,14 @@ async function handle(
     res.setHeader("content-type", file.type + charset).end(file.content);
     return;
   }
-  if (path === "/api/me") return sendJson(res, 200, toMe(getUser(db, req)));
+  if (path === "/api/me") return sendJson(res, 200, toMe(site, getUser(db, site, req)));
   if (path === "/api/audits") {
-    return sendJson(res, 200, listAudits(db, requireUser(db, req).id) satisfies AuditSummary[]);
+    return sendJson(res, 200, listAudits(db, getViewerId(db, site, req)) satisfies AuditSummary[]);
   }
 
   const id = /^\/api\/audits\/([\w-]+)$/.exec(path)?.[1];
   if (!id) throw new HttpError(404, "Not found");
-  const report = canSeeAudit(db, id, requireUser(db, req).id) && getReport(db, id);
+  const report = canSeeAudit(db, id, getViewerId(db, site, req)) && getReport(db, id);
   if (!report) throw new HttpError(404, "Not found");
   const previousId = report.status === "completed" && getPreviousAuditId(db, report.id);
   const previous = previousId ? getReport(db, previousId) : undefined;
@@ -112,22 +126,29 @@ async function handle(
   sendJson(res, 200, { ...report, comparison } satisfies AuditDetails);
 }
 
-function requireUser(db: DatabaseSync, req: IncomingMessage): User {
-  const user = getUser(db, req);
-  if (!user) throw new HttpError(401, "Log in to use AuditLens.");
-  return user;
+/** Null is a visitor on the internet who has not run an audit yet. */
+function getViewerId(db: DatabaseSync, site: Site, req: IncomingMessage): number | null {
+  const user = getUser(db, site, req);
+  if (!user && !site.publicOrigin) throw new HttpError(401, "Log in to use AuditLens.");
+  return user?.id ?? null;
 }
 
-function toMe(user: User | undefined): Me {
-  return { user: user ? { email: user.email } : null };
+function toMe({ publicOrigin }: Site, user: User | undefined): Me {
+  return {
+    user: user && !user.isGuest ? { email: user.email } : null,
+    allowsGuests: publicOrigin !== undefined,
+  };
 }
 
 // Another website could try to use this server through the visitor's browser. It would show up
 // here with its own name as the host or the origin.
-function assertFromThisComputer({ headers }: IncomingMessage): void {
+function assertExpectedHost({ publicOrigin }: Site, { headers }: IncomingMessage): void {
   const host = headers.host ?? "";
-  if (!LOCAL_HOSTS.includes(host.replace(/:\d+$/, ""))) throw new HttpError(403, "Unknown host");
-  if (headers.origin !== undefined && headers.origin !== `http://${host}`) {
+  const isExpected = publicOrigin
+    ? host === new URL(publicOrigin).host
+    : LOCAL_HOSTS.includes(host.replace(/:\d+$/, ""));
+  if (!isExpected) throw new HttpError(403, "Unknown host");
+  if (headers.origin !== undefined && headers.origin !== (publicOrigin ?? `http://${host}`)) {
     throw new HttpError(403, "Other websites cannot use AuditLens");
   }
 }
@@ -141,12 +162,17 @@ function assertFromThisPage({ headers }: IncomingMessage): void {
   }
 }
 
-async function startAudit(db: DatabaseSync, req: IncomingMessage): Promise<string> {
+async function startAudit(
+  db: DatabaseSync,
+  site: Site,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<string> {
   const { url: text } = await readJson(req);
   if (typeof text !== "string") throw new HttpError(400, "Send the address as text.");
   const input = text.trim();
   if (!input) throw new HttpError(400, "Enter the address of a page.");
-  const user = requireUser(db, req);
+  const viewerId = getViewerId(db, site, req);
   // People often leave out https://
   const url = /^[a-z][a-z\d+.-]*:\/\//i.test(input) ? input : `https://${input}`;
   try {
@@ -154,10 +180,24 @@ async function startAudit(db: DatabaseSync, req: IncomingMessage): Promise<strin
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : String(error));
   }
-  if (countUnfinishedAudits(db, user.id) >= MAX_UNFINISHED) {
-    throw new HttpError(429, `You have ${MAX_UNFINISHED} audits waiting. Wait until one is done.`);
+  const max = site.publicOrigin ? MAX_UNFINISHED.public : MAX_UNFINISHED.local;
+  if (viewerId !== null && countUnfinishedAudits(db, viewerId) >= max) {
+    throw new HttpError(429, `You have ${max} audits waiting. Wait until one is done.`);
   }
-  return createAudit(db, url, user.id);
+  if (site.publicOrigin) assertRoomForAudit(db, site, req);
+  return createAudit(db, url, viewerId ?? startAsGuest(db, site, req, res).id);
+}
+
+function assertRoomForAudit(db: DatabaseSync, site: Site, req: IncomingMessage): void {
+  if (countQueue(db) >= MAX_QUEUE) {
+    throw new HttpError(503, "Many audits are waiting right now. Try again in a few minutes.");
+  }
+  if (!site.limits.auditsByAddress.add(getAddress(site, req))) {
+    throw new HttpError(429, "You can run five audits an hour here. Try again later.");
+  }
+  if (!site.limits.auditsInTotal.add("")) {
+    throw new HttpError(429, "Today's audits are used up. You can still open the sample reports.");
+  }
 }
 
 function sendJson(res: ServerResponse, status: number, value: unknown): void {

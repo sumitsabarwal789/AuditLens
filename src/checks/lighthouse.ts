@@ -7,6 +7,9 @@ import { type CheckResult, type CheckType, type Issue, type Severity, severities
 // Lighthouse's own limit: 0.9 and up is good.
 const GOOD = 0.9;
 
+// Lighthouse normally stops by itself. A page that keeps it busy must not stop all other audits.
+const TIMEOUT_MS = 3 * 60_000;
+
 export type GetSeverity = (audit: {
   score: number;
   weight: number;
@@ -16,14 +19,22 @@ export type GetSeverity = (audit: {
 export async function runLighthouse(url: string, flags: Flags): Promise<RunnerResult> {
   const safeUrl = await assertSafeUrl(url);
   const chrome = await launchChrome();
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("The page took too long to test")), TIMEOUT_MS);
+  });
   try {
-    const run = await lighthouse(safeUrl, { port: chrome.port, logLevel: "error", ...flags });
+    const run = await Promise.race([
+      lighthouse(safeUrl, { port: chrome.port, logLevel: "error", ...flags }),
+      timeout,
+    ]);
     if (!run) throw new Error("Lighthouse returned no report");
     if (run.lhr.runtimeError) throw lighthouseError(run.lhr.runtimeError.message);
     // A script on the page can redirect too, which only Chrome sees.
     if (run.lhr.mainDocumentUrl) await assertPublicUrl(run.lhr.mainDocumentUrl);
     return run;
   } finally {
+    clearTimeout(timer);
     chrome.close();
   }
 }

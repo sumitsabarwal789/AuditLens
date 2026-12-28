@@ -5,6 +5,8 @@ import type { AuditWithScores, Report } from "../db/queries.js";
 /** Who is logged in. */
 export interface Me {
   user: { email: string } | null;
+  /** Whether audits also work without an account. */
+  allowsGuests: boolean;
 }
 
 /** An audit in the list of earlier audits. */

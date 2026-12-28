@@ -37,7 +37,17 @@ export interface Report extends Audit {
 export interface User {
   id: number;
   email: string;
+  /** A visitor without an account. The email is then only a placeholder. */
+  isGuest: boolean;
 }
+
+// Real addresses have an @, so nobody can sign up or log in as a guest.
+const GUEST = "guest:";
+const toUser = (row: Record<string, unknown>): User => ({
+  id: Number(row.id),
+  email: String(row.email),
+  isGuest: String(row.email).startsWith(GUEST),
+});
 
 const selectAudit = `
   SELECT audits.id, sites.url, status, progress, error,
@@ -67,6 +77,12 @@ export function countUnfinishedAudits(db: DatabaseSync, userId: number): number 
   const sql = `SELECT count(*) AS count FROM audits
                WHERE owner_id = ? AND status IN ('queued', 'running')`;
   return Number(db.prepare(sql).get(userId)?.count);
+}
+
+/** Counts everyone's audits that are waiting or running. */
+export function countQueue(db: DatabaseSync): number {
+  const sql = "SELECT count(*) AS count FROM audits WHERE status IN ('queued', 'running')";
+  return Number(db.prepare(sql).get()?.count);
 }
 
 /** Marks the oldest waiting audit as running and returns it. One statement, so no audit is claimed twice. */
@@ -177,8 +193,11 @@ export function getReport(db: DatabaseSync, id: string): Report | undefined {
 
 export type AuditWithScores = Audit & { scores: Partial<Record<CheckType, number>> };
 
-/** Whether this person may see the audit: their own, or one that was started without an account. */
-export function canSeeAudit(db: DatabaseSync, id: string, userId: number): boolean {
+/**
+ * Whether this person may see the audit: their own, or one that was started without an account.
+ * Without a person, only the second kind.
+ */
+export function canSeeAudit(db: DatabaseSync, id: string, userId: number | null): boolean {
   const sql = "SELECT 1 FROM audits WHERE id = ? AND (owner_id IS NULL OR owner_id = ?)";
   return db.prepare(sql).get(id, userId) !== undefined;
 }
@@ -225,21 +244,58 @@ export function createUser(
   email: string,
   passwordHash: string,
 ): User | undefined {
-  return db
+  const row = db
     .prepare(
       `INSERT INTO users (email, password_hash) VALUES (?, ?)
        ON CONFLICT (email) DO NOTHING RETURNING id, email`,
     )
-    .get(email, passwordHash) as User | undefined;
+    .get(email, passwordHash);
+  return row && toUser(row);
+}
+
+export function createGuest(db: DatabaseSync): User {
+  const guest = createUser(db, GUEST + randomUUID(), "");
+  if (!guest) throw new Error("Could not create a guest");
+  return guest;
+}
+
+/** Gives a guest's audits to the account that they logged in to. */
+export function moveAudits(db: DatabaseSync, fromUserId: number, toUserId: number): void {
+  db.prepare("UPDATE audits SET owner_id = ? WHERE owner_id = ?").run(toUserId, fromUserId);
+}
+
+/** Deletes guests who can no longer come back, with their audits. */
+export function deleteOldGuests(db: DatabaseSync): void {
+  db.exec("DELETE FROM sessions WHERE expires_at <= datetime('now')");
+  const guests = db
+    .prepare(
+      `SELECT id FROM users WHERE email LIKE '${GUEST}%'
+         AND id NOT IN (SELECT user_id FROM sessions)
+         AND id NOT IN (SELECT owner_id FROM audits
+                        WHERE owner_id IS NOT NULL AND status IN ('queued', 'running'))`,
+    )
+    .all();
+  const audits = "SELECT id FROM audits WHERE owner_id = ?";
+  const deletions = [
+    `DELETE FROM issues WHERE check_id IN (SELECT id FROM checks WHERE audit_id IN (${audits}))`,
+    `DELETE FROM checks WHERE audit_id IN (${audits})`,
+    "DELETE FROM audits WHERE owner_id = ?",
+    "DELETE FROM users WHERE id = ?",
+  ].map((sql) => db.prepare(sql));
+  inTransaction(db, () => {
+    for (const { id } of guests) for (const deletion of deletions) deletion.run(Number(id));
+  });
 }
 
 export function getUserByEmail(
   db: DatabaseSync,
   email: string,
 ): (User & { passwordHash: string }) | undefined {
-  return db
+  if (email.startsWith(GUEST)) return undefined;
+  const row = db
     .prepare("SELECT id, email, password_hash AS passwordHash FROM users WHERE email = ?")
-    .get(email) as (User & { passwordHash: string }) | undefined;
+    .get(email);
+  return row && { ...toUser(row), passwordHash: String(row.passwordHash) };
 }
 
 export function createSession(
@@ -255,12 +311,13 @@ export function createSession(
 }
 
 export function getSessionUser(db: DatabaseSync, tokenHash: string): User | undefined {
-  return db
+  const row = db
     .prepare(
       `SELECT users.id, email FROM sessions JOIN users ON users.id = user_id
        WHERE token_hash = ? AND expires_at > datetime('now')`,
     )
-    .get(tokenHash) as User | undefined;
+    .get(tokenHash);
+  return row && toUser(row);
 }
 
 export function deleteSession(db: DatabaseSync, tokenHash: string): void {

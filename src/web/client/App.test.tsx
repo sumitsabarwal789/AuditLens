@@ -12,6 +12,7 @@ let isServerRunning: boolean;
 let startedUrls: string[];
 let isSystemDark: boolean;
 let user: { email: string } | null;
+let allowsGuests: boolean;
 let sent: { path: string; body: unknown }[];
 
 // jsdom has the element, but not these two.
@@ -30,6 +31,7 @@ beforeEach(() => {
   startedUrls = [];
   isSystemDark = false;
   user = { email: "ana@example.com" };
+  allowsGuests = false;
   sent = [];
   window.localStorage.clear();
   vi.stubGlobal("matchMedia", () => ({
@@ -46,17 +48,17 @@ beforeEach(() => {
       if (path !== "/api/audits") {
         sent.push({ path, body });
         user = path === "/api/logout" ? null : { email: body.email };
-        return Response.json({ user });
+        return Response.json({ user, allowsGuests });
       }
-      if (!user) return Response.json({ error: "Log in" }, { status: 401 });
+      if (!user && !allowsGuests) return Response.json({ error: "Log in" }, { status: 401 });
       const { url } = body;
       startedUrls.push(url);
       const id = `started-${startedUrls.length}`;
       audits.unshift(audit({ id, url, status: "queued", finishedAt: null, checks: [] }));
       return Response.json({ id }, { status: 201 });
     }
-    if (path === "/api/me") return Response.json({ user });
-    if (!user) return Response.json({ error: "Log in" }, { status: 401 });
+    if (path === "/api/me") return Response.json({ user, allowsGuests });
+    if (!user && !allowsGuests) return Response.json({ error: "Log in" }, { status: 401 });
     if (path === "/api/audits") return Response.json(audits.map(summary));
     const found = audits.find(({ id }) => path === `/api/audits/${id}`);
     return found ? Response.json(found) : Response.json({ error: "Not found" }, { status: 404 });
@@ -397,6 +399,21 @@ test("an audit from a link opens after logging in", async () => {
   await fillIn("ana@example.com", "correct horse");
   await submit("Log in");
   await heading("example.com");
+});
+
+test("a guest can open the sample reports and run an audit", async () => {
+  user = null;
+  allowsGuests = true;
+  audits = [audit()];
+  render(<App />);
+  expect(await screen.findByRole("link", { name: "See reports" })).toBeTruthy();
+  expect(screen.getByText(/No account needed/)).toBeTruthy();
+  await userEvent.type(screen.getByLabelText("Page to audit"), "https://example.com/new{Enter}");
+  expect(await screen.findByText(/Waiting to start/)).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  await userEvent.click(screen.getByRole("button", { name: "Log in or sign up" }));
+  expect(screen.getByText(/made as a guest/)).toBeTruthy();
 });
 
 test("the footer leads to the audit box and to logging in", async () => {
