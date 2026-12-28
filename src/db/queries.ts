@@ -34,6 +34,11 @@ export interface Report extends Audit {
   issues: ReportIssue[];
 }
 
+const selectAudit = `
+  SELECT audits.id, sites.url, status, progress, error,
+         audits.created_at AS createdAt, finished_at AS finishedAt
+  FROM audits JOIN sites ON sites.id = site_id`;
+
 /** Puts a page in the queue and returns the audit's ID. */
 export function createAudit(db: DatabaseSync, url: string): string {
   if (!URL.canParse(url)) throw new Error(`Not a valid URL: ${url}`);
@@ -135,14 +140,7 @@ export function failInterruptedAudits(db: DatabaseSync): number {
 }
 
 export function getAudit(db: DatabaseSync, id: string): Audit | undefined {
-  return db
-    .prepare(
-      `SELECT audits.id, sites.url, status, progress, error,
-              audits.created_at AS createdAt, finished_at AS finishedAt
-       FROM audits JOIN sites ON sites.id = site_id
-       WHERE audits.id = ?`,
-    )
-    .get(id) as Audit | undefined;
+  return db.prepare(`${selectAudit} WHERE audits.id = ?`).get(id) as Audit | undefined;
 }
 
 export function getReport(db: DatabaseSync, id: string): Report | undefined {
@@ -160,6 +158,23 @@ export function getReport(db: DatabaseSync, id: string): Report | undefined {
     )
     .all(id) as unknown as ReportIssue[];
   return { ...audit, checks, issues };
+}
+
+/** Lists the latest audits with the score of each check that has one, newest first. */
+export function listAudits(
+  db: DatabaseSync,
+  limit = 30,
+): (Audit & { scores: Partial<Record<CheckType, number>> })[] {
+  const audits = db
+    .prepare(`${selectAudit} ORDER BY audits.rowid DESC LIMIT ?`)
+    .all(limit) as unknown as Audit[];
+  const selectScores = db.prepare(
+    "SELECT type, score FROM checks WHERE audit_id = ? AND score IS NOT NULL",
+  );
+  return audits.map((audit) => ({
+    ...audit,
+    scores: Object.fromEntries(selectScores.all(audit.id).map(({ type, score }) => [type, score])),
+  }));
 }
 
 /** Finds the last completed audit of the same page from before this one. */

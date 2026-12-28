@@ -1,8 +1,8 @@
 # AuditLens MCP
 
-An MCP server that checks a web page for speed, accessibility, SEO and broken links, then says what to fix first.
+Checks a web page for speed, accessibility, SEO and broken links, then says what to fix first. Use it from a page in your browser, or from an AI app through MCP.
 
-**Status:** ready to use on your own computer, with four checks and four MCP tools.
+**Status:** ready to use on your own computer, with four checks, a web page and four MCP tools.
 
 ## Setup
 
@@ -13,6 +13,16 @@ npm install
 npm run db:init
 npm test
 ```
+
+## Use the web page
+
+```bash
+npm run web
+```
+
+Open http://localhost:4321, paste the address of a page and press "Run audit". Leave the terminal open while you use it. This also starts the worker, so you do not need `npm run worker`. Only your computer can open the page.
+
+Set `AUDITLENS_WEB_PORT` in `.env` to use another port.
 
 ## Connect an AI app
 
@@ -33,7 +43,7 @@ Add this to the app's MCP settings, with your own path to this folder in all thr
 }
 ```
 
-The app starts the server itself. You start the worker, and leave it running while you use the tools:
+The app starts the server itself. You start the worker, and leave it running while you use the tools. Skip this if `npm run web` is already running:
 
 ```bash
 npm run worker
@@ -69,7 +79,7 @@ Use `performance`, `accessibility`, `seo` or `links`. It opens the page in a hid
 
 ## Try the worker without MCP
 
-Start the worker in one terminal and leave it running. Run only one worker at a time.
+Start the worker in one terminal and leave it running. If one is already running, a second one stops by itself.
 
 ```bash
 npm run worker
@@ -94,7 +104,7 @@ One small gap is left. AuditLens also makes a few simple requests without Chrome
 
 | Problem | What to do |
 |---|---|
-| An audit stays `queued` | Start the worker with `npm run worker` |
+| An audit stays `queued` | Start the worker with `npm run web` or `npm run worker` |
 | "The worker stopped during this audit" | The worker was closed halfway. Start the audit again |
 | "Blocked: ... is a private address" | AuditLens only tests public pages, so it cannot audit a site on localhost |
 | "Lighthouse failed: ... (Status code: 404)" | Check the address in your browser |
@@ -115,6 +125,7 @@ One test opens Chrome for a moment, to check that a page cannot reach private ad
 
 ```
 You -> AI app -> MCP server -> Database <- Worker -> Website
+You -> Web page -------------> Database
 ```
 
 The server saves a job and answers at once. The worker does the slow testing and saves the results.
@@ -125,7 +136,9 @@ The server saves a job and answers at once. The worker does the slow testing and
 |---|---|
 | `src/server.ts` | The MCP server the AI app connects to |
 | `src/createServer.ts` | Builds the server and its tools |
-| `src/worker.ts` | Runs waiting audits |
+| `src/web.ts` | Starts the web page and the worker |
+| `src/web/` | The web page and the server behind it |
+| `src/worker.ts` | Runs waiting audits, without the web page |
 | `src/check.ts` | Runs one check, without MCP |
 | `src/cli.ts` | Queues an audit or prints its report, without MCP |
 | `src/tools/` | One file per MCP tool |

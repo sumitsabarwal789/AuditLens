@@ -10,6 +10,7 @@
   "scripts": {
     "db:init": "node --env-file-if-exists=.env --import tsx src/db/init.ts",
     "check": "node --env-file-if-exists=.env --import tsx src/check.ts",
+    "web": "node --env-file-if-exists=.env --import tsx src/web.ts",
     "queue": "node --env-file-if-exists=.env --import tsx src/cli.ts queue",
     "report": "node --env-file-if-exists=.env --import tsx src/cli.ts report",
     "server": "node --env-file-if-exists=.env --import tsx src/server.ts",

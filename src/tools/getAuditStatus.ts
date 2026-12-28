@@ -7,7 +7,7 @@ import { auditIdInput, jsonResult, requireAudit } from "./shared.js";
 const nextSteps: Record<Audit["status"], string> = {
   queued:
     "Waiting for the worker. If this does not change within a minute, ask the user to check " +
-    "that the AuditLens worker is running (npm run worker).",
+    "that the AuditLens worker is running (npm run web or npm run worker).",
   running: "Check again in about 20 seconds.",
   completed: "Call get_report to read the results.",
   failed: "Read the error, or call get_report for details.",
