@@ -1,14 +1,14 @@
 // The first page: what AuditLens does, a box to start an audit and an example report.
 import type { ReactNode } from "react";
-import type { Me } from "../apiTypes.js";
-import { AccountButton } from "./AccountButton.js";
+import type { Me } from "../../apiTypes.js";
+import { AccountButton } from "../account/AccountButton.js";
+import { IssueList } from "../report/IssueList.js";
+import { Scores } from "../report/Scores.js";
+import { Logo } from "../shared/Logo.js";
+import { Scenery } from "../shared/Scenery.js";
 import { example } from "./example.js";
 import { Footer } from "./Footer.js";
 import { Glass } from "./Glass.js";
-import { IssueList } from "./IssueList.js";
-import { Logo } from "./Logo.js";
-import { Scenery } from "./Scenery.js";
-import { Scores } from "./Scores.js";
 
 // Some of the things that the four checks look at, for the moving strip under the example.
 const tested = [

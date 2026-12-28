@@ -1,4 +1,4 @@
-// The landscape behind the landing page's hero: hills at dusk under a sky that style.css draws.
+// The landscape behind the landing page's hero: hills at dusk under a sky that hero.css draws.
 export function Scenery() {
   return (
     <svg className="scenery" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true">

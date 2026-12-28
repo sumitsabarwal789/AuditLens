@@ -1,7 +1,7 @@
 // The card for logging in, signing up and logging out. It pops out of the button that opened it.
 import { useEffect, useRef, useState } from "react";
-import type { Me } from "../apiTypes.js";
-import { logIn, logOut, signUp } from "./api.js";
+import type { Me } from "../../apiTypes.js";
+import { logIn, logOut, signUp } from "../shared/api.js";
 
 const texts = {
   login: { title: "Welcome back", intro: "Log in to run audits and see your reports.", submit: "Log in" },
@@ -212,7 +212,7 @@ export function AccountCard({ isOpen, user, isForAudit, onClose, onChange }: Pro
   );
 }
 
-// style.css scales the card up from this point.
+// account.css scales the card up from this point.
 function growFrom(card: HTMLElement, opener: DOMRect): void {
   // Unlike getBoundingClientRect, these are not changed by the animation that just started.
   const x = opener.left + opener.width / 2 - card.offsetLeft;

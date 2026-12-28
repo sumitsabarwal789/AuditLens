@@ -1,7 +1,7 @@
 // Everything to fix, most important first. Each issue opens to show how.
-import type { ReportIssue } from "../../db/queries.js";
+import type { ReportIssue } from "../../../db/queries.js";
+import { checkNames } from "../shared/format.js";
 import { FormattedText } from "./FormattedText.js";
-import { checkNames } from "./format.js";
 
 export function IssueList({ issues }: { issues: ReportIssue[] }) {
   return (

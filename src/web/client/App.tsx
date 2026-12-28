@@ -1,17 +1,17 @@
 // Shows the landing page, or an audit when the address has one.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditSummary, Me } from "../apiTypes.js";
-import { AccountButton } from "./AccountButton.js";
-import { AccountCard } from "./AccountCard.js";
-import { ApiError, getAudits, getMe, startAudit } from "./api.js";
-import { Landing } from "./Landing.js";
-import { Report } from "./Report.js";
-import { Sidebar } from "./Sidebar.js";
-import { StartForm } from "./StartForm.js";
-import { ThemeToggle } from "./ThemeToggle.js";
-import { useAudit } from "./useAudit.js";
-import { useAuditId } from "./useAuditId.js";
-import { useTheme } from "./useTheme.js";
+import { AccountButton } from "./account/AccountButton.js";
+import { AccountCard } from "./account/AccountCard.js";
+import { Landing } from "./landing/Landing.js";
+import { Report } from "./report/Report.js";
+import { Sidebar } from "./report/Sidebar.js";
+import { useAudit } from "./report/useAudit.js";
+import { useAuditId } from "./report/useAuditId.js";
+import { ApiError, getAudits, getMe, startAudit } from "./shared/api.js";
+import { StartForm } from "./shared/StartForm.js";
+import { ThemeToggle } from "./shared/ThemeToggle.js";
+import { useTheme } from "./shared/useTheme.js";
 
 export function App() {
   const id = useAuditId();

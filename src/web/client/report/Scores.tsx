@@ -1,8 +1,8 @@
 // The score of each check, on a ruler from 0 to 100.
 import type { CSSProperties } from "react";
-import type { ReportCheck } from "../../db/queries.js";
-import type { AuditDetails } from "../apiTypes.js";
-import { checkNames, checkTypes, isWaiting } from "./format.js";
+import type { ReportCheck } from "../../../db/queries.js";
+import type { AuditDetails } from "../../apiTypes.js";
+import { checkNames, checkTypes, isWaiting } from "../shared/format.js";
 
 type Props = { audit: Pick<AuditDetails, "status" | "checks" | "comparison"> };
 

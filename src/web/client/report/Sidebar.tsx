@@ -1,11 +1,11 @@
 // The list of audits next to a report. It folds to a narrow strip.
 // Adapted from wensity's Sidebar: https://21st.dev/@wensity/components/sidebar
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import type { AuditSummary } from "../apiTypes.js";
-import { checkNames, checkTypes, formatDate, isToday, shortUrl } from "./format.js";
-import { Logo } from "./Logo.js";
+import type { AuditSummary } from "../../apiTypes.js";
+import { checkNames, checkTypes, formatDate, isToday, shortUrl } from "../shared/format.js";
+import { Logo } from "../shared/Logo.js";
 
-// The same width as in style.css, where the sidebar moves above the report.
+// The same width as in sidebar.css, where the sidebar moves above the report.
 const SMALL_SCREEN = "(max-width: 56rem)";
 
 interface Props {

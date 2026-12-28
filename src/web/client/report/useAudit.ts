@@ -1,8 +1,8 @@
 // Loads an audit, and keeps loading it until it is done.
 import { useEffect, useState } from "react";
-import type { AuditDetails } from "../apiTypes.js";
-import { ApiError, getAudit } from "./api.js";
-import { isWaiting } from "./format.js";
+import type { AuditDetails } from "../../apiTypes.js";
+import { ApiError, getAudit } from "../shared/api.js";
+import { isWaiting } from "../shared/format.js";
 
 const POLL_MS = 1500;
 

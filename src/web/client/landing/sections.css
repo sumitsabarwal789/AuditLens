@@ -1,0 +1,72 @@
+/* The sections below the hero */
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: baseline;
+  gap: 3rem;
+  max-width: 75.5rem; /* lines up with the example report */
+  margin: 0 auto;
+  padding: 5rem 4rem 0;
+  scroll-margin-top: 3rem;
+}
+.about h2 {
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.about p + blockquote,
+.about blockquote + p {
+  margin-top: 1rem;
+}
+.about dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+  margin: 0;
+}
+.about dl div {
+  padding-top: 0.875rem;
+  /* The colours of the hills in the hero */
+  border-top: 4px solid #3a62d8;
+}
+.about dl div:nth-child(2) {
+  border-color: #ee8379;
+}
+.about dl div:nth-child(3) {
+  border-color: #a33f49;
+}
+.about dl div:nth-child(4) {
+  border-color: #7fa6e6;
+}
+.about dt {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.about dd {
+  margin: 0.25rem 0 0;
+}
+blockquote {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-radius: 10px;
+  background: var(--quote);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 64rem) {
+  .about {
+    padding: 5rem 2.5rem 0;
+  }
+}
+
+@media (max-width: 44rem) {
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    padding: 3.5rem 0.75rem 0;
+  }
+  .about dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

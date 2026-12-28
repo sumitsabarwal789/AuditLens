@@ -1,5 +1,5 @@
 // The report on the landing page: the real results of auditing example.com on 29 December 2026.
-import type { AuditDetails } from "../apiTypes.js";
+import type { AuditDetails } from "../../apiTypes.js";
 
 export const example: Pick<AuditDetails, "status" | "checks" | "comparison" | "issues"> = {
   status: "completed",

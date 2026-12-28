@@ -18,7 +18,7 @@ export function useTheme(): [Theme, () => void] {
     return () => query.removeEventListener("change", update);
   }, []);
 
-  // style.css picks its colours by this attribute.
+  // base.css picks its colours by this attribute.
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);

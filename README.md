@@ -148,7 +148,7 @@ The server saves a job and answers at once. The worker does the slow testing and
 | `src/dev.ts` | Like `src/web.ts`, for working on the page |
 | `src/web/server.ts` | The server behind the web page |
 | `src/web/accounts.ts` | Signing up, logging in and logging out |
-| `src/web/client/` | The web page, made with React |
+| `src/web/client/` | The web page, made with React: `landing/`, `report/`, `account/` and what they share in `shared/` |
 | `src/worker.ts` | Runs waiting audits, without the web page |
 | `src/check.ts` | Runs one check, without MCP |
 | `src/cli.ts` | Queues an audit or prints its report, without MCP |

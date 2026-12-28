@@ -1,7 +1,7 @@
 // What changed since the page's previous audit.
-import type { Comparison } from "../../core/compareReports.js";
-import type { ReportIssue } from "../../db/queries.js";
-import { checkNames } from "./format.js";
+import type { Comparison } from "../../../core/compareReports.js";
+import type { ReportIssue } from "../../../db/queries.js";
+import { checkNames } from "../shared/format.js";
 
 export function Changes({ comparison }: { comparison: Comparison }) {
   const { scores, fixed, new: added, notCompared } = comparison;

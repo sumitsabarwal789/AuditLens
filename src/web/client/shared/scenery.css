@@ -1,0 +1,8 @@
+.scenery {
+  position: absolute;
+  z-index: -1;
+  top: 27rem;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 27rem);
+}

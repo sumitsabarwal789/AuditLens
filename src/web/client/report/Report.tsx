@@ -1,9 +1,9 @@
 // One audit: its scores, what changed and what to fix first.
-import type { AuditDetails } from "../apiTypes.js";
+import type { AuditDetails } from "../../apiTypes.js";
+import { checkTypes, formatDate, isWaiting, shortUrl } from "../shared/format.js";
+import { Scenery } from "../shared/Scenery.js";
 import { Changes } from "./Changes.js";
-import { checkTypes, formatDate, isWaiting, shortUrl } from "./format.js";
 import { IssueList } from "./IssueList.js";
-import { Scenery } from "./Scenery.js";
 import { Scores } from "./Scores.js";
 
 interface Props {

@@ -1,5 +1,5 @@
 // The end of the landing page: the hero's hills again, now at night.
-import { Logo } from "./Logo.js";
+import { Logo } from "../shared/Logo.js";
 
 interface Props {
   sections: readonly (readonly [id: string, name: string])[];

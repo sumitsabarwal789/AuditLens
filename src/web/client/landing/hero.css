@@ -1,0 +1,186 @@
+/* The top of the landing page, with the example report */
+.hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  max-width: 105rem;
+  margin: -5rem auto 0;
+  border-radius: 80px;
+  /* Dusk: dark enough at the top for white text, peach where the hills start. */
+  background: linear-gradient(#1c4a85, #356ba8 22rem, #4274ae 27rem, #a9c6dd 31rem, #f7cdb4 35rem);
+}
+.landing {
+  padding: 0 2.5rem;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10rem 2rem 4rem;
+  color: #ffffff;
+  text-align: center;
+}
+.intro h1 {
+  max-width: 46rem;
+  font-size: clamp(2.5rem, 1.5rem + 3.4vw, 4.25rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.intro > p {
+  max-width: 34rem;
+  margin: 1.25rem 0 2rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.intro form {
+  width: min(100%, 38rem);
+}
+.intro label {
+  font-weight: 700;
+}
+/* The box and its button look like one white field. */
+.intro .start-row {
+  gap: 0;
+  padding: 0.5rem;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 12px 24px -6px #25083566;
+}
+.intro .start-row:focus-within {
+  outline: 3px solid #220a33;
+  outline-offset: 2px;
+}
+.intro input {
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #220a33;
+}
+.intro input::placeholder {
+  color: #685c70;
+}
+/* The field is white in both modes, so its button stays dark. */
+.intro .with-arrow {
+  --button: #220a33;
+  --on-button: #ffffff;
+}
+.intro .error:not(:empty) {
+  margin-top: 0.75rem;
+  padding: 0.625rem 1rem;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #b3243f;
+  font-weight: 600;
+}
+
+.board {
+  width: calc(100% - 8rem);
+  max-width: 67.5rem;
+  margin: 0 auto;
+  border-radius: 24px;
+  background: var(--sheet);
+  box-shadow: 0 24px 60px -12px #0f011a80;
+}
+.board-head {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.board-head h2 {
+  font-size: 1rem;
+}
+.board-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 3rem;
+  padding: 1.75rem 1.5rem 2rem;
+}
+.board .scores {
+  align-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+}
+/* The marks slide to their scores once, to show that these are measurements. */
+.board .marker {
+  animation: settle 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes settle {
+  from {
+    left: 0;
+  }
+}
+
+.strip {
+  display: flex;
+  width: max-content;
+  padding: 3rem 0;
+  color: #ffffff;
+  font-size: 1.25rem;
+  font-weight: 800;
+  text-shadow: 0 1px 8px #0f011a99;
+  animation: strip 60s linear infinite;
+}
+.strip span {
+  margin-right: 5rem;
+}
+@keyframes strip {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 64rem) {
+  .landing {
+    padding: 0 1.5rem;
+  }
+  .hero {
+    border-radius: 40px;
+  }
+  .board {
+    width: calc(100% - 5rem);
+  }
+  .board-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+}
+
+@media (max-width: 44rem) {
+  .landing {
+    padding: 0 0.75rem;
+  }
+  .hero {
+    margin-top: -4rem;
+    border-radius: 26px;
+  }
+  .intro {
+    padding: 7rem 1rem 3rem;
+  }
+  .board {
+    width: calc(100% - 1.5rem);
+    border-radius: 18px;
+  }
+  .board-head,
+  .board-body {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+  .strip {
+    padding: 2rem 0;
+    font-size: 1rem;
+  }
+  .strip span {
+    margin-right: 2.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board .marker,
+  .strip {
+    animation: none;
+  }
+}

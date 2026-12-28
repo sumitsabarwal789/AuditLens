@@ -1,4 +1,4 @@
-import type { Me } from "../apiTypes.js";
+import type { Me } from "../../apiTypes.js";
 
 interface Props {
   user: Me["user"];

@@ -1,6 +1,6 @@
 // Names and small text helpers that several parts of the page use.
-import type { CheckType } from "../../checks/types.js";
-import type { AuditSummary } from "../apiTypes.js";
+import type { CheckType } from "../../../checks/types.js";
+import type { AuditSummary } from "../../apiTypes.js";
 
 /** In the order in which an audit runs them. */
 export const checkTypes: CheckType[] = ["performance", "accessibility", "seo", "links"];

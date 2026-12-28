@@ -1,5 +1,5 @@
 // Makes its parent look like thick glass: the edges bend what is behind them.
-// Only Chromium browsers can bend a backdrop. The others keep the plain blur from style.css.
+// Only Chromium browsers can bend a backdrop. The others keep the plain blur from menu.css.
 import { useEffect, useRef, useState } from "react";
 
 const EDGE = 18; // How far the bent edge reaches inwards, in pixels.

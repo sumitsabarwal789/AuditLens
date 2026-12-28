@@ -1,5 +1,5 @@
 // Talks to the server.
-import type { AuditDetails, AuditSummary, Me } from "../apiTypes.js";
+import type { AuditDetails, AuditSummary, Me } from "../../apiTypes.js";
 
 export class ApiError extends Error {
   constructor(
