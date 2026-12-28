@@ -398,3 +398,13 @@ test("an audit from a link opens after logging in", async () => {
   await submit("Log in");
   await heading("example.com");
 });
+
+test("the footer leads to the audit box and to logging in", async () => {
+  user = null;
+  render(<App />);
+  const footer = within(screen.getByRole("contentinfo"));
+  await userEvent.click(footer.getByRole("button", { name: "Log in" }));
+  await userEvent.click(card().getByRole("button", { name: "Close" }));
+  await userEvent.click(footer.getByRole("button", { name: "Run an audit" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Page to audit"));
+});

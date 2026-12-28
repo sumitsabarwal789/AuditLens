@@ -1,6 +1,9 @@
 // The first page: what AuditLens does, a box to start an audit and an example report.
 import type { ReactNode } from "react";
+import type { Me } from "../apiTypes.js";
+import { AccountButton } from "./AccountButton.js";
 import { example } from "./example.js";
+import { Footer } from "./Footer.js";
 import { Glass } from "./Glass.js";
 import { IssueList } from "./IssueList.js";
 import { Logo } from "./Logo.js";
@@ -26,15 +29,18 @@ const sections = [
   ["claude", "Use with Claude"],
 ] as const;
 
+const openSection = (id: string) => document.getElementById(id)?.scrollIntoView();
+
 interface Props {
   startForm: ReactNode;
   themeToggle: ReactNode;
-  accountButton: ReactNode;
+  user: Me["user"];
+  onOpenAccount: () => void;
   /** The audit that "Your audits" opens. Missing when there are none yet. */
   newestId: string | undefined;
 }
 
-export function Landing({ startForm, themeToggle, accountButton, newestId }: Props) {
+export function Landing({ startForm, themeToggle, user, onOpenAccount, newestId }: Props) {
   return (
     <div className="landing">
       <header className="menu-bar">
@@ -46,14 +52,14 @@ export function Landing({ startForm, themeToggle, accountButton, newestId }: Pro
         <nav aria-label="On this page">
           {/* Not links: the part of the address after the # is the ID of an audit. */}
           {sections.map(([id, name]) => (
-            <button key={id} type="button" onClick={() => document.getElementById(id)?.scrollIntoView()}>
+            <button key={id} type="button" onClick={() => openSection(id)}>
               {name}
             </button>
           ))}
         </nav>
         <div className="menu-end">
           {themeToggle}
-          {accountButton}
+          <AccountButton user={user} onOpen={onOpenAccount} />
           {newestId && (
             <a className="with-arrow" href={`#${newestId}`}>
               Your audits
@@ -139,7 +145,12 @@ export function Landing({ startForm, themeToggle, accountButton, newestId }: Pro
         </section>
       </main>
 
-      <footer>Your account and audits are saved on this computer.</footer>
+      <Footer
+        sections={sections}
+        isLoggedIn={user !== null}
+        onOpenSection={openSection}
+        onOpenAccount={onOpenAccount}
+      />
     </div>
   );
 }

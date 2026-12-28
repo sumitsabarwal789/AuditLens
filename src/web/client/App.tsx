@@ -98,7 +98,8 @@ export function App() {
         <Landing
           startForm={startForm}
           themeToggle={themeToggle}
-          accountButton={<AccountButton user={user} onOpen={() => setIsCardOpen(true)} />}
+          user={user}
+          onOpenAccount={() => setIsCardOpen(true)}
           newestId={audits[0]?.id}
         />
         {accountCard}
