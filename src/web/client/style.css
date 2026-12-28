@@ -12,10 +12,10 @@
   --sheet: light-dark(#ffffff, #181c25);
   --ink: light-dark(#220a33, #f7f7f8);
   --soft: light-dark(#685c70, #b0b5c0);
-  --line: light-dark(#ddd6e1, #3a404d);
+  --line: light-dark(#cbd3e0, #3a404d);
   --quote: light-dark(#dfe9fb, #1f2c47);
-  --violet: light-dark(#a735ff, #ba59ff);
-  --link: light-dark(#4e32fd, #cf8eff);
+  --accent: light-dark(#3a62d8, #7fa6e6);
+  --link: light-dark(#2d50bd, #8fb4f2);
   --button: light-dark(#220a33, #f7f7f8);
   --on-button: light-dark(#ffffff, #181c25);
   --good: light-dark(#0b7265, #5fd0bd);
@@ -70,7 +70,7 @@ code {
   overflow-wrap: anywhere;
 }
 :focus-visible {
-  outline: 3px solid var(--violet);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -111,8 +111,9 @@ code {
   transform: translateX(3px);
 }
 
-.theme-toggle {
+.icon-button {
   display: grid;
+  flex: none;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
@@ -122,22 +123,390 @@ code {
   background: none;
   color: var(--ink);
 }
-.theme-toggle:hover {
+.icon-button:hover {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-/* Address bar */
-.top,
-.columns {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 0 1.5rem;
-}
-.top {
+/* The first letter of the email address, when logged in */
+.initial {
   display: grid;
-  gap: 1.25rem;
-  padding-top: 1.75rem;
-  padding-bottom: 2rem;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--button);
+  color: var(--on-button);
+  font-size: 0.875rem;
+}
+
+.menu-end {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.menu-bar nav button {
+  padding: 0.625rem 1rem;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: 700 0.875rem var(--body);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.menu-bar nav button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.menu-end .with-arrow {
+  font-size: 0.875rem;
+}
+/* The card for logging in. AccountCard.tsx sets the point that it grows from. */
+.account-card {
+  width: min(26rem, calc(100% - 2rem));
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: 0 32px 80px -16px rgb(8 16 32 / 0.6);
+  opacity: 0;
+  transform: scale(0.2);
+  /* While closing. The last two keep it on screen until the animation is done. */
+  transition:
+    transform 0.18s ease-in,
+    opacity 0.18s ease-in,
+    overlay 0.18s allow-discrete,
+    display 0.18s allow-discrete;
+}
+.account-card[open] {
+  opacity: 1;
+  transform: none;
+  /* While opening: a little too big at first, then it settles. */
+  transition:
+    transform 0.45s cubic-bezier(0.3, 1.45, 0.5, 1),
+    opacity 0.15s ease-out,
+    overlay 0.45s allow-discrete,
+    display 0.45s allow-discrete;
+}
+@starting-style {
+  .account-card[open] {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+.account-card::backdrop {
+  background: rgb(8 16 32 / 0);
+  transition:
+    background 0.18s,
+    backdrop-filter 0.18s,
+    overlay 0.18s allow-discrete,
+    display 0.18s allow-discrete;
+}
+.account-card[open]::backdrop {
+  background: rgb(8 16 32 / 0.55);
+  backdrop-filter: blur(6px);
+}
+@starting-style {
+  .account-card[open]::backdrop {
+    background: rgb(8 16 32 / 0);
+    backdrop-filter: blur(0);
+  }
+}
+.account-content {
+  position: relative;
+  padding: 2.25rem 2rem 1.75rem;
+}
+.account-content h2 {
+  padding-right: 2.5rem;
+  font-size: 1.625rem;
+  letter-spacing: -0.02em;
+}
+.account-content > p {
+  margin-top: 0.375rem;
+  color: var(--soft);
+}
+.account-content form {
+  margin-top: 1.25rem;
+}
+.account-content label {
+  margin-top: 1rem;
+  font-weight: 600;
+}
+.account-content input {
+  width: 100%;
+  border-radius: 12px;
+  font-size: 1rem;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 4.5rem;
+}
+.password button,
+.close {
+  position: absolute;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+}
+.password button {
+  top: 0.375rem;
+  right: 0.375rem;
+  bottom: 0.375rem;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+}
+.close {
+  top: 1.5rem;
+  right: 1.25rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+}
+.password button:hover,
+.close:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.hint {
+  margin-top: 0.375rem;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.account-content .error:not(:empty) {
+  margin-top: 0.75rem;
+}
+.account-content .with-arrow {
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 1.5rem;
+}
+.account-content strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* Log in or sign up: the chosen one looks raised. */
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  margin-top: 1.25rem;
+  padding: 0.25rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.modes button {
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+}
+.modes button[aria-pressed="true"] {
+  background: var(--button);
+  color: var(--on-button);
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-card,
+  .account-card[open],
+  .account-card::backdrop {
+    transition: none;
+  }
+}
+
+/* An audit: the sidebar next to the report. Its colours are those of the landscape in the hero. */
+.workspace {
+  display: flex;
+  align-items: start;
+  gap: 2rem;
+  max-width: 96rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.workspace main {
+  flex: 1;
+  min-width: 0;
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 0.5rem 1rem 4rem 0;
+}
+.sidebar {
+  --ink: #f7f7f8;
+  --button: #f7f7f8;
+  --on-button: #17305c;
+  --accent: #f7cdb4;
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  overflow: hidden;
+  width: 17.5rem;
+  height: calc(100vh - 2rem);
+  border-radius: 24px;
+  background: linear-gradient(#1c4a85, #17305c 55%, #0d1a33);
+  color: var(--ink);
+  transition: width 0.24s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.sidebar.folded {
+  width: 4.5rem;
+}
+/* Folding only hides the words, so screen readers can still read them. */
+.sidebar .label {
+  min-width: 0;
+  white-space: nowrap;
+  transition: opacity 0.12s;
+}
+.sidebar.folded .label {
+  opacity: 0;
+}
+.sidebar :focus-visible {
+  outline-offset: -3px;
+}
+.sidebar-head {
+  position: relative;
+  flex: none;
+  padding: 1.25rem 1.5rem 0.75rem;
+}
+.sidebar .brand a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.sidebar .brand svg {
+  flex: none;
+}
+.sidebar-head .icon-button {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.875rem;
+  transition: top 0.24s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.sidebar.folded .icon-button {
+  top: 3rem;
+}
+.sidebar.folded .sidebar-head {
+  padding-bottom: 3rem;
+}
+.sidebar-list {
+  position: relative;
+  flex: 1;
+  overflow: hidden auto;
+  padding: 0 0.75rem;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+.day {
+  padding: 1rem 0.75rem 0.375rem;
+  color: #b9cbe6;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.sidebar-item,
+.pill {
+  height: 3.5rem;
+  border-radius: 14px;
+}
+.sidebar-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.5rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.sidebar-item:hover:not([aria-current]) {
+  background: rgb(255 255 255 / 0.07);
+}
+.pill {
+  position: absolute;
+  top: 0;
+  right: 0.75rem;
+  left: 0.75rem;
+  background: rgb(255 255 255 / 0.16);
+  transition: transform 0.35s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.tile {
+  display: grid;
+  place-items: center;
+  height: 2rem;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 0.875rem;
+  font-weight: 700;
+  transition: background 0.2s;
+}
+/* The coral hill */
+[aria-current] > .tile {
+  background: #ee8379;
+  color: #17142b;
+}
+.item-url {
+  display: block;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+}
+.item-result {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #c9d7ec;
+  font-size: 0.75rem;
+}
+.item-scores {
+  display: flex;
+  gap: 0.375rem;
+  font-variant-numeric: tabular-nums;
+}
+.badge {
+  padding: 0 0.375rem;
+  border-radius: 6px;
+  background: #f7cdb4;
+  color: #17305c;
+  font-weight: 700;
+}
+.sidebar-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.875rem;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+.account {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 0.5rem;
+  width: auto;
+  max-width: 12.5rem;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+}
+.account > :first-child {
+  flex: none;
+}
+.account:has(.initial) {
+  padding-left: 0.5rem;
+}
+.account .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar.folded .account {
+  overflow: hidden;
+  width: 2.75rem;
 }
 .brand {
   font: 600 1.25rem/1.2 var(--display);
@@ -146,11 +515,6 @@ a.brand,
 .brand a {
   color: inherit;
   text-decoration: none;
-}
-.top-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 label {
   display: block;
@@ -202,30 +566,73 @@ button:disabled {
   margin-top: 0.5rem;
 }
 
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 17rem;
-  gap: 3rem;
-  align-items: start;
-  padding-bottom: 4rem;
+/* The same white field as in the hero */
+.workspace main .start-row {
+  gap: 0;
+  padding: 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--sheet);
 }
+.workspace main .start-row:focus-within {
+  outline: 3px solid var(--accent);
+}
+.workspace main .start-row input {
+  border: 0;
+  outline: 0;
+  background: none;
+}
+
 /* Report */
+#report {
+  container-type: inline-size;
+  margin-top: 1.5rem;
+}
 .report-head {
+  position: relative;
+  isolation: isolate;
   display: flex;
+  overflow: hidden;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: start;
-  gap: 1rem;
+  gap: 1.25rem;
+  min-height: 13rem;
+  padding: 2rem;
+  border-radius: 28px;
+  background: linear-gradient(100deg, #1c4a85, #356ba8);
+  color: #ffffff;
+}
+.report-head > div {
+  flex: 1 1 18rem;
+  max-width: 34rem;
+}
+.report-head .scenery {
+  top: 6rem;
+  height: 34rem;
+}
+.report-head .with-arrow {
+  --button: #ffffff;
+  --on-button: #17305c;
 }
 #report-url {
-  font-size: 1.75rem;
+  font-size: 1.875rem;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 #report-status {
-  margin-top: 0.25rem;
-  color: var(--soft);
+  margin-top: 0.375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-#report section {
-  margin-top: 2.5rem;
+#report section,
+#report .scores {
+  margin-top: 1rem;
+  padding: 1.75rem 2rem;
+  /* In dark mode the cards already stand out from the page. */
+  border: 1px solid light-dark(#cbd3e0, transparent);
+  border-radius: 24px;
+  background: var(--sheet);
 }
 h3 {
   margin-bottom: 0.75rem;
@@ -317,7 +724,7 @@ h4 {
   left: 0;
   width: 5px;
   height: 1.25rem;
-  background: var(--violet);
+  background: var(--accent);
   animation: measure 2.4s ease-in-out infinite alternate;
 }
 @keyframes measure {
@@ -326,6 +733,12 @@ h4 {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar .label,
+  .sidebar-head .icon-button,
+  .pill {
+    transition: none;
+  }
   .is-testing .ruler::after {
     left: calc(50% - 2px);
     animation: none;
@@ -397,61 +810,87 @@ details[open] .issue-title {
   padding: 0 0 1.25rem 2.5rem;
 }
 
-/* Earlier audits */
-#history h2 {
-  margin-bottom: 0.5rem;
-  font-size: 1.125rem;
-}
-#history li {
-  border-top: 1px solid var(--line);
-}
-#history a {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.125rem 0.5rem;
-  padding: 0.625rem 0.5rem;
-  color: var(--ink);
-  text-decoration: none;
-}
-#history a:hover .history-url {
-  text-decoration: underline;
-}
-#history a[aria-current] {
-  background: var(--sheet);
-  box-shadow: inset 3px 0 var(--violet);
-}
-.history-url {
-  grid-column: 1 / -1;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-#history time,
-.history-scores {
-  color: var(--soft);
-  font-size: 0.875rem;
-}
-.history-scores {
-  display: flex;
-  gap: 0.5rem;
-  font-variant-numeric: tabular-nums;
+@container (min-width: 44rem) {
+  #report .scores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 3rem;
+  }
 }
 
 @media (max-width: 56rem) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
+  /* The sidebar becomes a bar above the report, and the list opens below it. */
+  .workspace {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .workspace main {
+    width: 100%;
+    padding: 0 0 3rem;
+  }
+  .sidebar,
+  .sidebar.folded {
+    position: relative;
+    top: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    width: 100%;
+    height: auto;
+  }
+  .sidebar-head,
+  .sidebar.folded .sidebar-head {
+    position: static;
+    padding: 0.75rem 0 0.75rem 1rem;
+  }
+  .sidebar.folded .brand .label {
+    opacity: 1;
+  }
+  .sidebar-head .icon-button,
+  .sidebar.folded .sidebar-head .icon-button {
+    top: 0.375rem;
+    right: 0.5rem;
+  }
+  .sidebar-foot {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: nowrap;
+    padding: 0.375rem 3.25rem 0.375rem 0;
+    border: 0;
+  }
+  .sidebar .account {
+    overflow: hidden;
+    width: 2.75rem;
+  }
+  .account .label {
+    display: none;
+  }
+  .sidebar-list {
+    grid-column: 1 / -1;
+    max-height: 60vh;
+    padding-bottom: 0.75rem;
+  }
+  .sidebar.folded .sidebar-list {
+    display: none;
   }
 }
 @media (max-width: 34rem) {
-  .top,
-  .columns {
-    padding-right: 1rem;
-    padding-left: 1rem;
+  .workspace {
+    padding: 0.75rem;
+  }
+  .start-row .with-arrow {
+    justify-content: space-between;
+  }
+  .report-head {
+    padding: 1.25rem;
+    border-radius: 22px;
+  }
+  #report section,
+  #report .scores {
+    padding: 1.25rem;
+    border-radius: 18px;
   }
   .start-row {
     flex-direction: column;
-  }
-  .scores {
-    padding: 1rem;
   }
 }
 @container (max-width: 34rem) {
@@ -476,14 +915,41 @@ details[open] .issue-title {
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  max-width: 82.5rem;
+  width: calc(100% - 5rem);
+  max-width: 78rem;
   min-height: 3.5rem;
-  margin: 1.5rem auto 0;
+  /* It floats on the hero, which starts 1.5rem above it. */
+  margin: 2.5rem auto 0;
   padding: 0.25rem 0.25rem 0.25rem 1rem;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--sheet) 90%, transparent);
-  box-shadow: 0 8px 16px -4px #25083524;
-  backdrop-filter: blur(10px);
+  border-radius: 18px;
+  /* Dark glass in both modes, because white glass disappears on the white report.
+     The tint keeps the text readable over anything, from black to white. */
+  --tint: rgb(13 16 22 / 0.6);
+  --ink: #f7f7f8;
+  --button: #f7f7f8;
+  --on-button: #181c25;
+  color: var(--ink);
+  background: linear-gradient(100deg, rgb(255 255 255 / 0.08), transparent 35%), var(--tint);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    inset 1px 1.5px 1px rgb(255 255 255 / 0.5),
+    inset -1px -1.5px 1px rgb(255 255 255 / 0.25),
+    0 10px 28px -8px rgb(8 16 32 / 0.45);
+  backdrop-filter: blur(8px) saturate(1.6);
+}
+:root[data-theme="light"] .menu-bar {
+  --tint: rgb(14 42 92 / 0.66);
+}
+.landing .menu-bar:has(.lens.ready) {
+  backdrop-filter: url("#glass") saturate(1.6);
+}
+.lens {
+  position: absolute;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .landing .menu-bar {
+    background: #181c25;
+  }
 }
 .menu-bar .brand {
   display: flex;
@@ -492,29 +958,7 @@ details[open] .issue-title {
   font-weight: 800;
 }
 .menu-bar nav {
-  position: absolute;
-  left: 50%;
   display: flex;
-  transform: translateX(-50%);
-}
-.menu-bar nav button {
-  padding: 0.625rem 1.125rem;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  color: var(--ink);
-  font: 700 0.875rem var(--body);
-}
-.menu-bar nav button:hover {
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-}
-.menu-end {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-.menu-bar .with-arrow {
-  font-size: 0.875rem;
 }
 
 .hero {
@@ -522,10 +966,10 @@ details[open] .issue-title {
   overflow: hidden;
   isolation: isolate;
   max-width: 105rem;
-  margin: 2.5rem auto 0;
+  margin: -5rem auto 0;
   border-radius: 80px;
   /* Dusk: dark enough at the top for white text, peach where the hills start. */
-  background: linear-gradient(#1c4a85, #356ba8 18rem, #4274ae 23rem, #a9c6dd 27rem, #f7cdb4 31rem);
+  background: linear-gradient(#1c4a85, #356ba8 22rem, #4274ae 27rem, #a9c6dd 31rem, #f7cdb4 35rem);
 }
 .landing {
   padding: 0 2.5rem;
@@ -533,16 +977,16 @@ details[open] .issue-title {
 .scenery {
   position: absolute;
   z-index: -1;
-  top: 23rem;
+  top: 27rem;
   left: 0;
   width: 100%;
-  height: calc(100% - 23rem);
+  height: calc(100% - 27rem);
 }
 .intro {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6rem 2rem 4rem;
+  padding: 10rem 2rem 4rem;
   color: #ffffff;
   text-align: center;
 }
@@ -722,11 +1166,11 @@ blockquote {
 }
 
 @media (max-width: 64rem) {
-  .landing {
-    padding: 0 1.5rem;
-  }
   .menu-bar nav {
     display: none;
+  }
+  .landing {
+    padding: 0 1.5rem;
   }
   .hero {
     border-radius: 40px;
@@ -745,17 +1189,24 @@ blockquote {
   }
   .landing .menu-bar {
     top: 0.5rem;
-    margin-top: 0.75rem;
+    gap: 0.25rem;
+    width: calc(100% - 1rem);
+    margin-top: 1.25rem;
+    padding-left: 0.75rem;
+  }
+  .menu-end {
+    gap: 0;
+  }
+  .menu-bar .with-arrow {
+    gap: 0.5rem;
+    padding-left: 0.875rem;
   }
   .hero {
-    margin-top: 1rem;
-    border-radius: 20px;
+    margin-top: -4rem;
+    border-radius: 26px;
   }
   .intro {
-    padding: 3.5rem 1rem 3rem;
-  }
-  .intro .with-arrow {
-    justify-content: space-between;
+    padding: 7rem 1rem 3rem;
   }
   .board {
     margin: 0 0.75rem;
@@ -782,6 +1233,28 @@ blockquote {
   }
   .landing footer {
     padding: 3.5rem 0.75rem 2rem;
+  }
+}
+/* Phones have no room for the logo, and the narrowest none for the arrow either. */
+@media (max-width: 27rem) {
+  .menu-bar .brand svg {
+    display: none;
+  }
+}
+@media (max-width: 23rem) {
+  .menu-bar .brand {
+    font-size: 1rem;
+  }
+  .menu-bar .icon-button {
+    width: 2.25rem;
+  }
+  .menu-bar .with-arrow {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+  }
+  .menu-bar .with-arrow::before,
+  .menu-bar .with-arrow::after {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

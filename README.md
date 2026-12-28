@@ -20,7 +20,9 @@ npm test
 npm run web
 ```
 
-Open http://localhost:4321, paste the address of a page and press "Run audit". The report opens on its own page, next to your earlier audits. The sun or moon button switches between light and dark. Leave the terminal open while you use it. This also starts the worker, so you do not need `npm run worker`. Only your computer can open the page.
+Open http://localhost:4321, paste the address of a page and press "Run audit". The report opens on its own page, next to a sidebar with your earlier audits. The button at the top of the sidebar folds it. The sun or moon button switches between light and dark. Leave the terminal open while you use it. This also starts the worker, so you do not need `npm run worker`. Only your computer can open the page.
+
+An account is optional. When you are logged in, you see only the audits that you started with that account. When you are not, you see the audits that were started without one, including those from an AI app or the command line. Accounts are saved in the database on your computer. There is no way yet to reset a forgotten password.
 
 To change the page itself, use `npm run dev` instead. It opens on another address, which it prints, and shows your changes as you save them.
 
@@ -102,6 +104,8 @@ Chrome sends all its traffic through a small proxy on your computer (`src/core/s
 
 One small gap is left. AuditLens also makes a few simple requests without Chrome: to follow a page's redirects and to test its links. It checks each address just before opening it, so a hostile site that changes its address in that moment could still get a request sent to a private address. The answer is never shown, only whether the link works. Close this gap before you let strangers submit pages.
 
+Passwords are saved as slow, salted hashes (scrypt), and logins only as hashes. After ten wrong passwords in a row, an email address has to wait 15 minutes. Accounts keep people apart on the web page only: anyone who can open the database file, or use the MCP server on your computer, can read every audit. Before you put AuditLens online, it also needs https, a `Secure` login cookie, email confirmation and a limit on new accounts.
+
 ## If something goes wrong
 
 | Problem | What to do |
@@ -143,6 +147,7 @@ The server saves a job and answers at once. The worker does the slow testing and
 | `src/web.ts` | Starts the web page and the worker |
 | `src/dev.ts` | Like `src/web.ts`, for working on the page |
 | `src/web/server.ts` | The server behind the web page |
+| `src/web/accounts.ts` | Signing up, logging in and logging out |
 | `src/web/client/` | The web page, made with React |
 | `src/worker.ts` | Runs waiting audits, without the web page |
 | `src/check.ts` | Runs one check, without MCP |

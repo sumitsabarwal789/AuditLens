@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import { openDatabase } from "../src/db/client.js";
 
-test("creates the four tables", () => {
+test("creates the tables", () => {
   const db = openDatabase(":memory:");
   const rows = db
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
     .all();
-  expect(rows.map((row) => row.name)).toEqual(["audits", "checks", "issues", "sites"]);
+  expect(rows.map((row) => row.name)).toEqual(["audits", "checks", "issues", "sessions", "sites", "users"]);
 });
 
 test("a new audit starts as queued", () => {

@@ -1,7 +1,9 @@
 // The first page: what AuditLens does, a box to start an audit and an example report.
 import type { ReactNode } from "react";
 import { example } from "./example.js";
+import { Glass } from "./Glass.js";
 import { IssueList } from "./IssueList.js";
+import { Logo } from "./Logo.js";
 import { Scenery } from "./Scenery.js";
 import { Scores } from "./Scores.js";
 
@@ -27,14 +29,16 @@ const sections = [
 interface Props {
   startForm: ReactNode;
   themeToggle: ReactNode;
+  accountButton: ReactNode;
   /** The audit that "Your audits" opens. Missing when there are none yet. */
   newestId: string | undefined;
 }
 
-export function Landing({ startForm, themeToggle, newestId }: Props) {
+export function Landing({ startForm, themeToggle, accountButton, newestId }: Props) {
   return (
     <div className="landing">
       <header className="menu-bar">
+        <Glass />
         <a className="brand" href="#">
           <Logo />
           AuditLens
@@ -49,6 +53,7 @@ export function Landing({ startForm, themeToggle, newestId }: Props) {
         </nav>
         <div className="menu-end">
           {themeToggle}
+          {accountButton}
           {newestId && (
             <a className="with-arrow" href={`#${newestId}`}>
               Your audits
@@ -129,28 +134,12 @@ export function Landing({ startForm, themeToggle, newestId }: Props) {
               explains how to connect it. Then ask, for example:
             </p>
             <blockquote>Audit https://example.com and tell me what to fix first.</blockquote>
-            <p>Audits you start there show up here too.</p>
+            <p>Audits you start there show up here too, while you are not logged in.</p>
           </div>
         </section>
       </main>
 
-      <footer>Your audits are saved on this computer. There is no account.</footer>
+      <footer>Your audits are saved on this computer. You can use AuditLens with or without an account.</footer>
     </div>
-  );
-}
-
-// A piece of the ruler that shows the scores.
-function Logo() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-      <rect width="22" height="22" rx="6" fill="url(#logo-colours)" />
-      <path d="M5 17V12M9 17V14M13 17V14M17 17V5" stroke="#fff" strokeWidth="2" />
-      <defs>
-        <linearGradient id="logo-colours" x1="0" y1="1" x2="1" y2="0">
-          <stop stopColor="#4e32fd" />
-          <stop offset="1" stopColor="#f82de8" />
-        </linearGradient>
-      </defs>
-    </svg>
   );
 }

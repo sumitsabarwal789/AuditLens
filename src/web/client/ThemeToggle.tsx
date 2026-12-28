@@ -3,7 +3,7 @@ import type { Theme } from "./useTheme.js";
 export function ThemeToggle({ theme, onToggle }: { theme: Theme; onToggle: () => void }) {
   const label = `Switch to ${theme === "dark" ? "light" : "dark"} mode`;
   return (
-    <button type="button" className="theme-toggle" aria-label={label} title={label} onClick={onToggle}>
+    <button type="button" className="icon-button theme-toggle" aria-label={label} title={label} onClick={onToggle}>
       <svg
         width="20"
         height="20"

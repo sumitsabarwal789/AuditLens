@@ -22,5 +22,24 @@ export function openDatabase(path = getDbPath()): DatabaseSync {
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA foreign_keys = ON");
   db.exec(readFileSync(schemaPath, "utf8"));
+  addOwnerColumn(db);
   return db;
+}
+
+// Databases from before there were accounts miss this column.
+function addOwnerColumn(db: DatabaseSync): void {
+  const hasColumn = () =>
+    db.prepare("SELECT 1 FROM pragma_table_info('audits') WHERE name = 'owner_id'").get();
+  if (hasColumn()) return;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    // Another AuditLens program may have added it while this one waited.
+    if (!hasColumn()) {
+      db.exec("ALTER TABLE audits ADD COLUMN owner_id INTEGER REFERENCES users(id)");
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }

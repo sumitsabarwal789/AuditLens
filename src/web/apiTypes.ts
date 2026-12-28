@@ -2,6 +2,11 @@
 import type { Comparison } from "../core/compareReports.js";
 import type { AuditWithScores, Report } from "../db/queries.js";
 
+/** Who is logged in. */
+export interface Me {
+  user: { email: string } | null;
+}
+
 /** An audit in the list of earlier audits. */
 export type AuditSummary = AuditWithScores;
 

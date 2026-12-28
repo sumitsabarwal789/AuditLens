@@ -1,10 +1,12 @@
 // Shows the landing page, or an audit when the address has one.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AuditSummary } from "../apiTypes.js";
-import { getAudits, startAudit } from "./api.js";
-import { EarlierAudits } from "./EarlierAudits.js";
+import type { AuditSummary, Me } from "../apiTypes.js";
+import { AccountButton } from "./AccountButton.js";
+import { AccountCard } from "./AccountCard.js";
+import { getAudits, getMe, startAudit } from "./api.js";
 import { Landing } from "./Landing.js";
 import { Report } from "./Report.js";
+import { Sidebar } from "./Sidebar.js";
 import { StartForm } from "./StartForm.js";
 import { ThemeToggle } from "./ThemeToggle.js";
 import { useAudit } from "./useAudit.js";
@@ -17,6 +19,8 @@ export function App() {
   const [audits, setAudits] = useState<AuditSummary[]>([]);
   const [startError, setStartError] = useState("");
   const [isStarting, setIsStarting] = useState(false);
+  const [user, setUser] = useState<Me["user"]>(null);
+  const [isCardOpen, setIsCardOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const loadAudits = useCallback(() => {
@@ -24,6 +28,13 @@ export function App() {
     getAudits().then(setAudits, () => {});
   }, []);
   useEffect(loadAudits, [loadAudits]);
+  useEffect(() => {
+    // If the server cannot be reached, the form says so.
+    getMe().then(
+      (me) => setUser(me.user),
+      () => {},
+    );
+  }, []);
   const { audit, error } = useAudit(id, loadAudits);
 
   // An audit opens at the top, also when it was started further down the landing page.
@@ -48,33 +59,58 @@ export function App() {
     }
   }
 
+  function changeUser(newUser: Me["user"]) {
+    setUser(newUser);
+    if (!newUser) window.location.hash = ""; // the audit on screen may belong to the account
+    setAudits([]); // each person has their own
+    loadAudits();
+  }
+
   const startForm = (
     <StartForm inputRef={input} error={startError} isStarting={isStarting} onStart={start} />
   );
   const themeToggle = <ThemeToggle theme={theme} onToggle={toggleTheme} />;
+  const accountCard = (
+    <AccountCard
+      isOpen={isCardOpen}
+      user={user}
+      onClose={() => setIsCardOpen(false)}
+      onChange={changeUser}
+    />
+  );
   if (!id) {
-    return <Landing startForm={startForm} themeToggle={themeToggle} newestId={audits[0]?.id} />;
+    return (
+      <>
+        <Landing
+          startForm={startForm}
+          themeToggle={themeToggle}
+          accountButton={<AccountButton user={user} onOpen={() => setIsCardOpen(true)} />}
+          newestId={audits[0]?.id}
+        />
+        {accountCard}
+      </>
+    );
   }
 
   return (
-    <>
-      <header className="top">
-        <div className="top-row">
-          <h1 className="brand">
-            <a href="#">AuditLens</a>
-          </h1>
-          {themeToggle}
-        </div>
+    <div className="workspace">
+      <Sidebar
+        audits={audits}
+        currentId={id}
+        footer={
+          <>
+            <AccountButton user={user} hasText onOpen={() => setIsCardOpen(true)} />
+            {themeToggle}
+          </>
+        }
+      />
+      <main>
         {startForm}
-      </header>
-      <div className="columns">
-        <main>
-          {(audit || error) && (
-            <Report audit={audit} error={error} isStarting={isStarting} onStart={start} />
-          )}
-        </main>
-        {audits.length > 0 && <EarlierAudits audits={audits} currentId={id} />}
-      </div>
-    </>
+        {(audit || error) && (
+          <Report audit={audit} error={error} isStarting={isStarting} onStart={start} />
+        )}
+      </main>
+      {accountCard}
+    </div>
   );
 }

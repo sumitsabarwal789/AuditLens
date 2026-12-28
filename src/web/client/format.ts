@@ -21,8 +21,16 @@ export function shortUrl(url: string): string {
 }
 
 /** The database saves times in UTC, as "2026-12-28 18:53:41". */
+function parseDate(value: string): Date {
+  return new Date(`${value.replace(" ", "T")}Z`);
+}
+
+export function isToday(value: string): boolean {
+  return parseDate(value).toDateString() === new Date().toDateString();
+}
+
 export function formatDate(value: string): string {
-  return new Date(`${value.replace(" ", "T")}Z`).toLocaleString("en-GB", {
+  return parseDate(value).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
     hour: "2-digit",

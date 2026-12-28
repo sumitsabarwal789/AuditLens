@@ -34,22 +34,30 @@ export interface Report extends Audit {
   issues: ReportIssue[];
 }
 
+export interface User {
+  id: number;
+  email: string;
+}
+
 const selectAudit = `
   SELECT audits.id, sites.url, status, progress, error,
          audits.created_at AS createdAt, finished_at AS finishedAt
   FROM audits JOIN sites ON sites.id = site_id`;
 
-/** Puts a page in the queue and returns the audit's ID. */
-export function createAudit(db: DatabaseSync, url: string): string {
+/** Puts a page in the queue and returns the audit's ID. Without an owner, everyone can see it. */
+export function createAudit(
+  db: DatabaseSync,
+  url: string,
+  ownerId: number | null = null,
+): string {
   if (!URL.canParse(url)) throw new Error(`Not a valid URL: ${url}`);
   const pageUrl = new URL(url).href;
   const id = randomUUID();
   inTransaction(db, () => {
     db.prepare("INSERT INTO sites (url) VALUES (?) ON CONFLICT (url) DO NOTHING").run(pageUrl);
-    db.prepare("INSERT INTO audits (id, site_id) SELECT ?, id FROM sites WHERE url = ?").run(
-      id,
-      pageUrl,
-    );
+    db.prepare(
+      "INSERT INTO audits (id, site_id, owner_id) SELECT ?, id, ? FROM sites WHERE url = ?",
+    ).run(id, ownerId, pageUrl);
   });
   return id;
 }
@@ -162,11 +170,24 @@ export function getReport(db: DatabaseSync, id: string): Report | undefined {
 
 export type AuditWithScores = Audit & { scores: Partial<Record<CheckType, number>> };
 
-/** Lists the latest audits with the score of each check that has one, newest first. */
-export function listAudits(db: DatabaseSync, limit = 30): AuditWithScores[] {
+/** Whether this person may see the audit. Pass null for someone without an account. */
+export function canSeeAudit(db: DatabaseSync, id: string, userId: number | null): boolean {
+  const sql = "SELECT 1 FROM audits WHERE id = ? AND (owner_id IS NULL OR owner_id = ?)";
+  return db.prepare(sql).get(id, userId) !== undefined;
+}
+
+/**
+ * Lists the owner's latest audits with the score of each check that has one, newest first.
+ * Without an owner, it lists the audits that were started without an account.
+ */
+export function listAudits(
+  db: DatabaseSync,
+  ownerId: number | null = null,
+  limit = 30,
+): AuditWithScores[] {
   const audits = db
-    .prepare(`${selectAudit} ORDER BY audits.rowid DESC LIMIT ?`)
-    .all(limit) as unknown as Audit[];
+    .prepare(`${selectAudit} WHERE owner_id IS ? ORDER BY audits.rowid DESC LIMIT ?`)
+    .all(ownerId, limit) as unknown as Audit[];
   const selectScores = db.prepare(
     "SELECT type, score FROM checks WHERE audit_id = ? AND score IS NOT NULL",
   );
@@ -176,17 +197,66 @@ export function listAudits(db: DatabaseSync, limit = 30): AuditWithScores[] {
   }));
 }
 
-/** Finds the last completed audit of the same page from before this one. */
+/** Finds the same owner's last completed audit of the same page from before this one. */
 export function getPreviousAuditId(db: DatabaseSync, id: string): string | undefined {
   const row = db
     .prepare(
       `SELECT older.id FROM audits AS older
        JOIN audits AS current ON current.site_id = older.site_id AND older.rowid < current.rowid
        WHERE current.id = ? AND older.status = 'completed'
+         AND older.owner_id IS current.owner_id
        ORDER BY older.rowid DESC LIMIT 1`,
     )
     .get(id);
   return row && String(row.id);
+}
+
+/** Returns undefined when the email already has an account. */
+export function createUser(
+  db: DatabaseSync,
+  email: string,
+  passwordHash: string,
+): User | undefined {
+  return db
+    .prepare(
+      `INSERT INTO users (email, password_hash) VALUES (?, ?)
+       ON CONFLICT (email) DO NOTHING RETURNING id, email`,
+    )
+    .get(email, passwordHash) as User | undefined;
+}
+
+export function getUserByEmail(
+  db: DatabaseSync,
+  email: string,
+): (User & { passwordHash: string }) | undefined {
+  return db
+    .prepare("SELECT id, email, password_hash AS passwordHash FROM users WHERE email = ?")
+    .get(email) as (User & { passwordHash: string }) | undefined;
+}
+
+export function createSession(
+  db: DatabaseSync,
+  userId: number,
+  tokenHash: string,
+  days: number,
+): void {
+  db.exec("DELETE FROM sessions WHERE expires_at <= datetime('now')");
+  db.prepare(
+    "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', ?))",
+  ).run(tokenHash, userId, `+${days} days`);
+}
+
+export function getSessionUser(db: DatabaseSync, tokenHash: string): User | undefined {
+  return db
+    .prepare(
+      `SELECT users.id, email FROM sessions JOIN users ON users.id = user_id
+       WHERE token_hash = ? AND expires_at > datetime('now')`,
+    )
+    .get(tokenHash) as User | undefined;
+}
+
+export function deleteSession(db: DatabaseSync, tokenHash: string): void {
+  db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
 }
 
 // Saves everything `work` writes, or nothing if it throws.

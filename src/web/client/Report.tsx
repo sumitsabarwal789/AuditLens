@@ -3,6 +3,7 @@ import type { AuditDetails } from "../apiTypes.js";
 import { Changes } from "./Changes.js";
 import { checkTypes, formatDate, isWaiting, shortUrl } from "./format.js";
 import { IssueList } from "./IssueList.js";
+import { Scenery } from "./Scenery.js";
 import { Scores } from "./Scores.js";
 
 interface Props {
@@ -18,24 +19,25 @@ export function Report({ audit, error, isStarting, onStart }: Props) {
 
   return (
     <article id="report">
-      {audit && (
-        <div className="report-head">
-          <h2 id="report-url">{shortUrl(audit.url)}</h2>
-          {isDone && (
-            <button
-              type="button"
-              className="quiet"
-              disabled={isStarting}
-              onClick={() => onStart(audit.url)}
-            >
-              Run again
-            </button>
-          )}
+      <div className="report-head">
+        <Scenery />
+        <div>
+          {audit && <h2 id="report-url">{shortUrl(audit.url)}</h2>}
+          <p id="report-status" role="status">
+            {error ?? (audit && describeStatus(audit))}
+          </p>
         </div>
-      )}
-      <p id="report-status" role="status">
-        {error ?? (audit && describeStatus(audit))}
-      </p>
+        {isDone && (
+          <button
+            type="button"
+            className="with-arrow"
+            disabled={isStarting}
+            onClick={() => onStart(audit.url)}
+          >
+            Run again
+          </button>
+        )}
+      </div>
       {audit && <Scores audit={audit} />}
       {audit?.comparison && <Changes comparison={audit.comparison} />}
       {/* The order of the issues is only final when every check is done. */}

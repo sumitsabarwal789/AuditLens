@@ -11,6 +11,17 @@ let refusal: string | undefined;
 let isServerRunning: boolean;
 let startedUrls: string[];
 let isSystemDark: boolean;
+let user: { email: string } | null;
+let sent: { path: string; body: unknown }[];
+
+// jsdom has the element, but not these two.
+HTMLDialogElement.prototype.showModal ??= function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function () {
+  this.open = false;
+  this.dispatchEvent(new Event("close"));
+};
 
 beforeEach(() => {
   audits = [];
@@ -18,6 +29,8 @@ beforeEach(() => {
   isServerRunning = true;
   startedUrls = [];
   isSystemDark = false;
+  user = null;
+  sent = [];
   window.localStorage.clear();
   vi.stubGlobal("matchMedia", () => ({
     matches: isSystemDark,
@@ -29,12 +42,19 @@ beforeEach(() => {
     if (!isServerRunning) throw new TypeError("Failed to fetch");
     if (options?.method === "POST") {
       if (refusal) return Response.json({ error: refusal }, { status: 400 });
-      const { url } = JSON.parse(String(options.body));
+      const body = JSON.parse(String(options.body));
+      if (path !== "/api/audits") {
+        sent.push({ path, body });
+        user = path === "/api/logout" ? null : { email: body.email };
+        return Response.json({ user });
+      }
+      const { url } = body;
       startedUrls.push(url);
       const id = `started-${startedUrls.length}`;
       audits.unshift(audit({ id, url, status: "queued", finishedAt: null, checks: [] }));
       return Response.json({ id }, { status: 201 });
     }
+    if (path === "/api/me") return Response.json({ user });
     if (path === "/api/audits") return Response.json(audits.map(summary));
     const found = audits.find(({ id }) => path === `/api/audits/${id}`);
     return found ? Response.json(found) : Response.json({ error: "Not found" }, { status: 404 });
@@ -163,9 +183,9 @@ test("the back button returns to the audit from before", async () => {
   openAudit("a1");
   render(<App />);
   await heading("example.com");
-  await userEvent.click(screen.getByRole("link", { name: /other\.com/ }));
+  await userEvent.click(await screen.findByRole("link", { name: /other\.com/ }));
   await heading("other.com");
-  expect(screen.getByRole("link", { current: true }).textContent).toContain("other.com");
+  expect(screen.getByRole("link", { current: "page" }).textContent).toContain("other.com");
   window.history.back();
   await heading("example.com");
 });
@@ -264,4 +284,80 @@ test("switches between light and dark, and remembers it on every page", async ()
   expect(theme()).toBe("dark");
   await userEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
   expect(theme()).toBe("light");
+});
+
+const card = () => within(screen.getByRole("dialog"));
+const fillIn = async (email: string, password: string) => {
+  await userEvent.type(card().getByLabelText("Email"), email);
+  await userEvent.type(card().getByLabelText("Password"), password);
+};
+
+const openCard = () => userEvent.click(screen.getByRole("button", { name: "Log in or sign up" }));
+const submit = (name: string) =>
+  userEvent.click(card().getByText(name, { selector: "[type=submit]" }));
+
+test("logs in from a card, and out again", async () => {
+  render(<App />);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await openCard();
+  await fillIn("ana@example.com", "correct horse");
+  await submit("Log in");
+
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Your account: ana@example.com" }),
+  );
+  expect(card().getByText("ana@example.com")).toBeTruthy();
+  await userEvent.click(card().getByRole("button", { name: "Log out" }));
+  await screen.findByRole("button", { name: "Log in or sign up" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(sent).toEqual([
+    { path: "/api/login", body: { email: "ana@example.com", password: "correct horse" } },
+    { path: "/api/logout", body: {} },
+  ]);
+});
+
+test("signs up from the same card", async () => {
+  render(<App />);
+  await openCard();
+  await userEvent.click(card().getByRole("button", { name: "Sign up" }));
+  expect(card().getByRole("heading", { name: "Create your account" })).toBeTruthy();
+  await fillIn("ana@example.com", "correct horse");
+  await submit("Create account");
+  await screen.findByRole("button", { name: "Your account: ana@example.com" });
+  expect(sent[0]?.path).toBe("/api/signup");
+});
+
+test("the card says what is wrong, and forgets the password when closed", async () => {
+  refusal = "This email and password do not match.";
+  render(<App />);
+  await openCard();
+  await fillIn("ana@example.com", "wrong horse");
+  await submit("Log in");
+  expect((await card().findByRole("alert")).textContent).toBe(refusal);
+
+  await userEvent.click(card().getByRole("button", { name: "Close" }));
+  await openCard();
+  expect((card().getByLabelText("Password") as HTMLInputElement).value).toBe("");
+  expect(card().getByRole("alert").textContent).toBe("");
+});
+
+test("the sidebar lists the audits by day, marks the open one and can be folded", async () => {
+  const now = new Date().toISOString().slice(0, 19).replace("T", " ");
+  audits = [
+    audit({ id: "new", url: "https://example.com/new", createdAt: now, finishedAt: now }),
+    audit({ id: "old", url: "https://example.com/old", createdAt: "2020-01-02 03:04:05" }),
+  ];
+  openAudit("old");
+  render(<App />);
+  const sidebar = within(await screen.findByRole("navigation", { name: "Your audits" }));
+  const today = within(await sidebar.findByRole("group", { name: "Today" }));
+  const earlier = within(sidebar.getByRole("group", { name: "Earlier" }));
+  expect(today.getByRole("link").getAttribute("href")).toBe("#new");
+  expect(today.getByRole("link").getAttribute("aria-current")).toBeNull();
+  expect(earlier.getByRole("link").getAttribute("aria-current")).toBe("page");
+
+  await userEvent.click(sidebar.getByRole("button", { name: "Fold the sidebar" }));
+  await userEvent.click(sidebar.getByRole("button", { name: "Open the sidebar" }));
+  await userEvent.click(sidebar.getByRole("button", { name: "Log in or sign up" }));
+  expect(screen.getByRole("dialog")).toBeTruthy();
 });
