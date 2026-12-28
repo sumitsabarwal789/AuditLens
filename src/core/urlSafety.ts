@@ -1,4 +1,5 @@
 // Blocks private addresses such as localhost, also after redirects.
+import type { LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
 import { BlockList } from "node:net";
 
@@ -39,7 +40,11 @@ export async function assertPublicUrl(url: string): Promise<void> {
     throw new Error(`Only http and https URLs can be audited: ${url}`);
   }
 
-  const host = hostname.replace(/^\[|\]$/g, ""); // IPv6 addresses come in brackets
+  await resolvePublicHost(hostname.replace(/^\[|\]$/g, "")); // IPv6 addresses come in brackets
+}
+
+/** Looks up a host's addresses. Throws if there are none or if any of them is private. */
+export async function resolvePublicHost(host: string): Promise<LookupAddress[]> {
   const addresses = await lookup(host, { all: true }).catch((cause: unknown) => {
     throw new Error(`Could not find the site ${host}`, { cause });
   });
@@ -48,6 +53,7 @@ export async function assertPublicUrl(url: string): Promise<void> {
       throw new Error(`Blocked: ${host} is a private address (${address})`);
     }
   }
+  return addresses;
 }
 
 /** Follows redirects, checking each stop, and returns the URL of the final page. */

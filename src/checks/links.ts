@@ -38,7 +38,7 @@ export function collectLinks(
   return [...links.values()];
 }
 
-export async function testLinks(links: Link[], getStatus = getLinkStatus): Promise<CheckResult> {
+export async function testLinks(links: Link[], getStatus: (url: string) => Promise<number> = (url) => getLinkStatus(url)): Promise<CheckResult> {
   const tested = links.slice(0, MAX_LINKS);
   const issues: Issue[] = [];
   const waiting = [...tested];
@@ -92,12 +92,12 @@ async function testLink(
   }
 }
 
-async function getLinkStatus(url: string): Promise<number> {
-  const { status } = await openSafely(url, "HEAD");
+export async function getLinkStatus(url: string, open = openSafely): Promise<number> {
+  const { status } = await open(url, "HEAD");
   if (!isBroken(status)) return status;
   // Some sites answer HEAD wrongly, and some errors pass quickly. Ask again the normal way.
   await sleep(RETRY_DELAY_MS);
-  return (await openSafely(url, "GET")).status;
+  return (await open(url, "GET")).status;
 }
 
 // Other errors, such as 403 and 429, often mean that a site refuses robots while visitors get in.

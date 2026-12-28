@@ -2,7 +2,7 @@
 
 An MCP server that checks a web page for speed, accessibility, SEO and broken links, then says what to fix first.
 
-**Status:** all four checks, the worker and the four MCP tools are ready. More tests and docs are still to come.
+**Status:** ready to use on your own computer, with four checks and four MCP tools.
 
 ## Setup
 
@@ -82,6 +82,35 @@ npm run queue -- https://example.com
 npm run report -- <audit ID>
 ```
 
+## Safety
+
+AuditLens only opens public web pages. It refuses localhost, private networks and addresses that do not use http or https.
+
+Chrome sends all its traffic through a small proxy on your computer (`src/core/safeProxy.ts`). The proxy refuses private addresses too, so a page's scripts, images and redirects cannot reach your router or other local services.
+
+One small gap is left. AuditLens also makes a few simple requests without Chrome: to follow a page's redirects and to test its links. It checks each address just before opening it, so a hostile site that changes its address in that moment could still get a request sent to a private address. The answer is never shown, only whether the link works. Close this gap before you let strangers submit pages.
+
+## If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| An audit stays `queued` | Start the worker with `npm run worker` |
+| "The worker stopped during this audit" | The worker was closed halfway. Start the audit again |
+| "Blocked: ... is a private address" | AuditLens only tests public pages, so it cannot audit a site on localhost |
+| "Lighthouse failed: ... (Status code: 404)" | Check the address in your browser |
+| Chrome is not found | Install Google Chrome, or set `CHROME_PATH` to its full path |
+| The speed score differs between audits | A few points is normal. Look for larger changes |
+| The AI app does not show the tools | Check the three paths in its settings, then restart the app |
+
+## Tests
+
+```bash
+npm test
+npm run typecheck
+```
+
+One test opens Chrome for a moment, to check that a page cannot reach private addresses. No test needs the internet.
+
 ## How it works
 
 ```
@@ -113,4 +142,4 @@ The server saves a job and answers at once. The worker does the slow testing and
 - [x] 3. Worker and saved results
 - [x] 4. MCP server with the first three tools
 - [x] 5. Other checks, priorities and `compare_audits`
-- [ ] 6. More tests and docs
+- [x] 6. More tests and docs

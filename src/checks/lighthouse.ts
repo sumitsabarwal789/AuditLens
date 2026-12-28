@@ -1,7 +1,7 @@
 // Opens a page in Lighthouse and turns its report into a check result. Several checks share this.
-import { launch } from "chrome-launcher";
 import lighthouse, { type Flags, type Result, type RunnerResult } from "lighthouse";
 import { assertPublicUrl, assertSafeUrl } from "../core/urlSafety.js";
+import { launchChrome } from "./chrome.js";
 import { type CheckResult, type CheckType, type Issue, type Severity, severities } from "./types.js";
 
 // Lighthouse's own limit: 0.9 and up is good.
@@ -15,7 +15,7 @@ export type GetSeverity = (audit: {
 
 export async function runLighthouse(url: string, flags: Flags): Promise<RunnerResult> {
   const safeUrl = await assertSafeUrl(url);
-  const chrome = await launch({ chromeFlags: ["--headless=new"] });
+  const chrome = await launchChrome();
   try {
     const run = await lighthouse(safeUrl, { port: chrome.port, logLevel: "error", ...flags });
     if (!run) throw new Error("Lighthouse returned no report");
@@ -24,7 +24,7 @@ export async function runLighthouse(url: string, flags: Flags): Promise<RunnerRe
     if (run.lhr.mainDocumentUrl) await assertPublicUrl(run.lhr.mainDocumentUrl);
     return run;
   } finally {
-    chrome.kill();
+    chrome.close();
   }
 }
 

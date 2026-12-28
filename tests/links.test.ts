@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { collectLinks, testLinks } from "../src/checks/links.js";
+import { collectLinks, getLinkStatus, testLinks } from "../src/checks/links.js";
 
 const anchor = (href: string, selector = "a") => ({ href, node: { selector } });
 
@@ -71,4 +71,14 @@ test("says so when there are too many links to test them all", async () => {
   for (let i = 0; i < 250; i++) statuses[`https://example.com/${i}`] = 200;
   const { issues } = await linksTo(statuses);
   expect(issues).toMatchObject([{ title: "Not all links were tested (200 of 250)", severity: "low" }]);
+});
+
+test("asks again with GET when HEAD says a link is broken", async () => {
+  const methods: string[] = [];
+  const status = await getLinkStatus("https://example.com/", async (url, method) => {
+    methods.push(method);
+    return { url, status: method === "HEAD" ? 404 : 200 };
+  });
+  expect(status).toBe(200);
+  expect(methods).toEqual(["HEAD", "GET"]);
 });
