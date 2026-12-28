@@ -6,7 +6,7 @@ Checks a web page for speed, accessibility, SEO and broken links, then says what
 
 ## Setup
 
-You need Node.js 22.19 or newer (`node -v` shows your version) and Google Chrome.
+You need Node.js 22.22.2 or newer (`node -v` shows your version) and Google Chrome.
 
 ```bash
 npm install
@@ -21,6 +21,8 @@ npm run web
 ```
 
 Open http://localhost:4321, paste the address of a page and press "Run audit". Leave the terminal open while you use it. This also starts the worker, so you do not need `npm run worker`. Only your computer can open the page.
+
+To change the page itself, use `npm run dev` instead. It opens on another address, which it prints, and shows your changes as you save them.
 
 Set `AUDITLENS_WEB_PORT` in `.env` to use another port.
 
@@ -139,7 +141,9 @@ The server saves a job and answers at once. The worker does the slow testing and
 | `src/server.ts` | The MCP server the AI app connects to |
 | `src/createServer.ts` | Builds the server and its tools |
 | `src/web.ts` | Starts the web page and the worker |
-| `src/web/` | The web page and the server behind it |
+| `src/dev.ts` | Like `src/web.ts`, for working on the page |
+| `src/web/server.ts` | The server behind the web page |
+| `src/web/client/` | The web page, made with React |
 | `src/worker.ts` | Runs waiting audits, without the web page |
 | `src/check.ts` | Runs one check, without MCP |
 | `src/cli.ts` | Queues an audit or prints its report, without MCP |

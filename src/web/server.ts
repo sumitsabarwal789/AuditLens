@@ -1,5 +1,6 @@
 // Serves the web page and the data it shows. Meant for this computer only: there is no login.
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   createServer,
   type IncomingMessage,
@@ -10,16 +11,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { compareReports } from "../core/compareReports.js";
 import { assertPublicUrl } from "../core/urlSafety.js";
 import { createAudit, getPreviousAuditId, getReport, listAudits } from "../db/queries.js";
+import type { AuditDetails, AuditSummary } from "./apiTypes.js";
 
 const MAX_BODY_BYTES = 10_000;
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
 
-// Only these files can be opened, whatever path is asked for.
-const files = new Map([
-  ["/", readPageFile("index.html", "text/html")],
-  ["/app.js", readPageFile("app.js", "text/javascript")],
-  ["/style.css", readPageFile("style.css", "text/css")],
-]);
+type PageFiles = Map<string, { type: string; content: Buffer }>;
 
 class HttpError extends Error {
   constructor(
@@ -30,7 +27,9 @@ class HttpError extends Error {
   }
 }
 
-export function createWebServer(db: DatabaseSync): Server {
+/** Without a folder with the built page, it only serves the data. */
+export function createWebServer(db: DatabaseSync, pageFolder?: string): Server {
+  const files: PageFiles = pageFolder ? readPage(pageFolder) : new Map();
   return createServer(async (req, res) => {
     // Reports contain text from the audited sites, so the page may only run its own script.
     res.setHeader(
@@ -41,7 +40,7 @@ export function createWebServer(db: DatabaseSync): Server {
     res.setHeader("x-content-type-options", "nosniff");
     res.setHeader("cache-control", "no-store");
     try {
-      await handle(db, req, res);
+      await handle(db, files, req, res);
     } catch (error) {
       const isExpected = error instanceof HttpError;
       if (!isExpected) console.error(error);
@@ -51,7 +50,12 @@ export function createWebServer(db: DatabaseSync): Server {
   });
 }
 
-async function handle(db: DatabaseSync, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function handle(
+  db: DatabaseSync,
+  files: PageFiles,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
   assertFromThisComputer(req);
   const path = (req.url ?? "/").split("?")[0] ?? "/";
 
@@ -65,14 +69,17 @@ async function handle(db: DatabaseSync, req: IncomingMessage, res: ServerRespons
     res.setHeader("content-type", `${file.type}; charset=utf-8`).end(file.content);
     return;
   }
-  if (path === "/api/audits") return sendJson(res, 200, listAudits(db));
+  if (path === "/api/audits") {
+    return sendJson(res, 200, listAudits(db) satisfies AuditSummary[]);
+  }
 
   const id = /^\/api\/audits\/([\w-]+)$/.exec(path)?.[1];
   const report = id && getReport(db, id);
   if (!report) throw new HttpError(404, "Not found");
   const previousId = report.status === "completed" && getPreviousAuditId(db, report.id);
   const previous = previousId ? getReport(db, previousId) : undefined;
-  sendJson(res, 200, { ...report, comparison: previous ? compareReports(previous, report) : null });
+  const comparison = previous ? compareReports(previous, report) : null;
+  sendJson(res, 200, { ...report, comparison } satisfies AuditDetails);
 }
 
 // Another website could try to use this server through the visitor's browser. It would show up
@@ -122,6 +129,12 @@ function sendJson(res: ServerResponse, status: number, value: unknown): void {
   res.setHeader("content-type", "application/json; charset=utf-8").end(JSON.stringify(value));
 }
 
-function readPageFile(name: string, type: string) {
-  return { type, content: readFileSync(new URL(`./public/${name}`, import.meta.url)) };
+// Only these files can be opened, whatever path is asked for.
+function readPage(folder: string): PageFiles {
+  const read = (name: string, type: string) => ({ type, content: readFileSync(join(folder, name)) });
+  return new Map([
+    ["/", read("index.html", "text/html")],
+    ["/app.js", read("app.js", "text/javascript")],
+    ["/style.css", read("style.css", "text/css")],
+  ]);
 }

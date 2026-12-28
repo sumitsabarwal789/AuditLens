@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { CheckType, Issue } from "../src/checks/types.js";
@@ -10,16 +13,22 @@ import { createWebServer } from "../src/web/server.js";
 let db: DatabaseSync;
 let server: ReturnType<typeof createWebServer>;
 let port: number;
+let pageFolder: string;
 
 beforeEach(async () => {
   db = openDatabase(":memory:");
-  server = createWebServer(db);
+  pageFolder = mkdtempSync(join(tmpdir(), "auditlens-")); // stands in for the built page
+  for (const name of ["index.html", "app.js", "style.css"]) {
+    writeFileSync(join(pageFolder, name), name);
+  }
+  server = createWebServer(db, pageFolder);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   port = (server.address() as AddressInfo).port;
 });
 afterEach(() => {
   server.closeAllConnections();
   server.close();
+  rmSync(pageFolder, { recursive: true, force: true });
 });
 
 const get = (path: string) => fetch(`http://127.0.0.1:${port}${path}`);

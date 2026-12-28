@@ -27,5 +27,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run build
       # One test opens Chrome, which GitHub's machines already have.
       - run: npm test

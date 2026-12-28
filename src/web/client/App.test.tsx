@@ -1,0 +1,211 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { AuditDetails, AuditSummary } from "../apiTypes.js";
+import { App } from "./App.js";
+
+// Plays the server: tests change what it has saved, and it answers like the real one.
+let audits: AuditDetails[];
+let refusal: string | undefined;
+let isServerRunning: boolean;
+let startedUrls: string[];
+
+beforeEach(() => {
+  audits = [];
+  refusal = undefined;
+  isServerRunning = true;
+  startedUrls = [];
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("fetch", async (path: string, options?: RequestInit) => {
+    if (!isServerRunning) throw new TypeError("Failed to fetch");
+    if (options?.method === "POST") {
+      if (refusal) return Response.json({ error: refusal }, { status: 400 });
+      const { url } = JSON.parse(String(options.body));
+      startedUrls.push(url);
+      const id = `started-${startedUrls.length}`;
+      audits.unshift(audit({ id, url, status: "queued", finishedAt: null, checks: [] }));
+      return Response.json({ id }, { status: 201 });
+    }
+    if (path === "/api/audits") return Response.json(audits.map(summary));
+    const found = audits.find(({ id }) => path === `/api/audits/${id}`);
+    return found ? Response.json(found) : Response.json({ error: "Not found" }, { status: 404 });
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function audit(changes: Partial<AuditDetails> = {}): AuditDetails {
+  return {
+    id: "a1",
+    url: "https://example.com/",
+    status: "completed",
+    progress: 100,
+    error: null,
+    createdAt: "2026-12-28 18:53:41",
+    finishedAt: "2026-12-28 18:54:41",
+    checks: [
+      { type: "performance", status: "completed", score: 95, error: null },
+      { type: "accessibility", status: "completed", score: 60, error: null },
+      { type: "seo", status: "completed", score: 30, error: null },
+      { type: "links", status: "failed", score: null, error: "Chrome crashed" },
+    ],
+    issues: [],
+    comparison: null,
+    ...changes,
+  };
+}
+
+function summary({ comparison, issues, checks, ...rest }: AuditDetails): AuditSummary {
+  const scores = Object.fromEntries(
+    checks.flatMap(({ type, score }) => (score === null ? [] : [[type, score]])),
+  );
+  return { ...rest, scores };
+}
+
+const heading = (name: string) => screen.findByRole("heading", { level: 2, name });
+const row = (name: string) => screen.getByText(name, { selector: ".score-name" }).closest("li")!;
+
+test("a first visit explains what to do", async () => {
+  render(<App />);
+  expect(await screen.findByText(/Paste the address of a public page/)).toBeTruthy();
+  expect(screen.queryByText("Earlier audits")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByLabelText("Page to audit"));
+});
+
+test("shows the newest audit, with a rating for each score", async () => {
+  audits = [audit()];
+  render(<App />);
+  await heading("example.com");
+  expect(row("Speed").textContent).toContain("Good95");
+  expect(row("Accessibility").textContent).toContain("Needs work60");
+  expect(row("SEO").textContent).toContain("Poor30");
+  expect(row("Links").textContent).toContain("Could not testChrome crashed");
+  expect(screen.getByText("These tests found nothing to fix.")).toBeTruthy();
+});
+
+test("starts an audit and follows it until it is done", async () => {
+  render(<App />);
+  const input = screen.getByLabelText<HTMLInputElement>("Page to audit");
+  await userEvent.type(input, "https://example.com/{Enter}");
+  expect(await screen.findByText(/Waiting to start/)).toBeTruthy();
+  expect(startedUrls).toEqual(["https://example.com/"]);
+  expect(input.value).toBe("");
+  expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
+
+  audits[0] = audit({
+    id: "started-1",
+    status: "running",
+    checks: audit().checks.slice(0, 1),
+  });
+  expect(await screen.findByText(/1 of 4 checks done/, {}, { timeout: 4000 })).toBeTruthy();
+  expect(row("Accessibility").textContent).toContain("Testing now");
+  expect(row("SEO").textContent).toContain("Waiting");
+  expect(screen.queryByText("Fix first")).toBeNull();
+
+  audits[0] = audit({ id: "started-1" });
+  expect(await screen.findByText(/^Audited/, {}, { timeout: 4000 })).toBeTruthy();
+  expect(screen.getByText("Fix first")).toBeTruthy();
+}, 10_000);
+
+test("explains why a page cannot be audited, and keeps what was typed", async () => {
+  refusal = "Blocked: localhost is a private address (::1)";
+  render(<App />);
+  const input = screen.getByLabelText<HTMLInputElement>("Page to audit");
+  await userEvent.type(input, "localhost:3000");
+  await userEvent.click(screen.getByRole("button", { name: "Run audit" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(refusal);
+  expect(input.value).toBe("localhost:3000");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(input);
+});
+
+test("run again audits the same page", async () => {
+  audits = [audit()];
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "Run again" }));
+  expect(await screen.findByText(/Waiting to start/)).toBeTruthy();
+  expect(startedUrls).toEqual(["https://example.com/"]);
+});
+
+test("the back button returns to the audit from before", async () => {
+  audits = [audit(), audit({ id: "a2", url: "https://other.com/" })];
+  render(<App />);
+  await heading("example.com");
+  await userEvent.click(screen.getByRole("link", { name: /other\.com/ }));
+  await heading("other.com");
+  expect(screen.getByRole("link", { current: true }).textContent).toContain("other.com");
+  window.history.back();
+  await heading("example.com");
+});
+
+test("shows what changed since the last audit", async () => {
+  const issue = { severity: "high", element: null, howToFix: null } as const;
+  audits = [
+    audit({
+      comparison: {
+        scores: [
+          { check: "performance", before: 62, after: 95, change: 33 },
+          { check: "accessibility", before: 60, after: 60, change: 0 },
+          { check: "seo", before: 40, after: 30, change: -10 },
+        ],
+        fixed: [
+          { ...issue, check: "links", title: "Broken link (404)", element: "https://example.com/old" },
+        ],
+        new: [{ ...issue, check: "seo", title: "No description" }],
+        remaining: [],
+        notCompared: ["links"],
+      },
+    }),
+  ];
+  render(<App />);
+  expect(await screen.findByText(/Speed rose from 62 to 95, SEO fell from 40 to 30\./)).toBeTruthy();
+  expect(screen.getByText("Broken link (404): https://example.com/old")).toBeTruthy();
+  expect(screen.getByText("New (1)")).toBeTruthy();
+  expect(screen.getByText(/Not compared.*Links/)).toBeTruthy();
+  expect(row("Speed").querySelector(".marker.before")).toBeTruthy();
+  expect(row("Accessibility").querySelector(".marker.before")).toBeNull();
+});
+
+test("shows text from audited sites as text, and only links to web addresses", async () => {
+  audits = [
+    audit({
+      issues: [
+        {
+          check: "performance",
+          title: '<img src="x"> needs `alt`',
+          severity: "critical",
+          element: "<script>alert(1)</script>",
+          howToFix: "See (javascript:alert(1)) or (https://web.dev/x).",
+        },
+      ],
+    }),
+  ];
+  const { container } = render(<App />);
+  const list = within((await screen.findByText("Fix first")).closest("section")!);
+  expect(list.getByText('<img src="x"> needs', { exact: false })).toBeTruthy();
+  expect(list.getByText("<script>alert(1)</script>")).toBeTruthy();
+  expect(container.querySelector("img, script")).toBeNull();
+  expect(list.getByText("alt").tagName).toBe("CODE");
+  const links = list.getAllByRole<HTMLAnchorElement>("link", { hidden: true });
+  expect(links.map((link) => link.href)).toEqual(["https://web.dev/x"]);
+});
+
+test("says when an audit does not exist", async () => {
+  window.history.replaceState(null, "", "/#nope");
+  render(<App />);
+  expect(await screen.findByText("This audit does not exist.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
+});
+
+test("says when AuditLens has stopped, and recovers when it is back", async () => {
+  audits = [audit()];
+  window.history.replaceState(null, "", "/#a1");
+  isServerRunning = false;
+  render(<App />);
+  expect(await screen.findByText(/AuditLens is not running/)).toBeTruthy();
+  isServerRunning = true;
+  await waitFor(() => heading("example.com"), { timeout: 4000 });
+}, 10_000);

@@ -160,11 +160,10 @@ export function getReport(db: DatabaseSync, id: string): Report | undefined {
   return { ...audit, checks, issues };
 }
 
+export type AuditWithScores = Audit & { scores: Partial<Record<CheckType, number>> };
+
 /** Lists the latest audits with the score of each check that has one, newest first. */
-export function listAudits(
-  db: DatabaseSync,
-  limit = 30,
-): (Audit & { scores: Partial<Record<CheckType, number>> })[] {
+export function listAudits(db: DatabaseSync, limit = 30): AuditWithScores[] {
   const audits = db
     .prepare(`${selectAudit} ORDER BY audits.rowid DESC LIMIT ?`)
     .all(limit) as unknown as Audit[];

@@ -6,60 +6,9 @@
     <meta name="color-scheme" content="light dark" />
     <title>AuditLens</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/style.css" />
-    <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <header class="top">
-      <h1>AuditLens</h1>
-      <form id="start" novalidate>
-        <label for="url">Page to audit</label>
-        <div class="start-row">
-          <input
-            id="url"
-            type="text"
-            inputmode="url"
-            autocomplete="url"
-            autocapitalize="none"
-            spellcheck="false"
-            placeholder="https://example.com"
-            aria-describedby="start-error"
-          />
-          <button type="submit">Run audit</button>
-        </div>
-        <p id="start-error" class="error" role="alert"></p>
-      </form>
-    </header>
-
-    <div class="columns">
-      <main>
-        <p id="empty" hidden>
-          Paste the address of a public page to test its speed, accessibility, SEO and links. It
-          takes one to two minutes.
-        </p>
-
-        <article id="report" hidden>
-          <div class="report-head">
-            <h2 id="report-url"></h2>
-            <button type="button" id="again" class="quiet">Run again</button>
-          </div>
-          <p id="report-status" role="status"></p>
-          <ul id="scores" class="scores"></ul>
-          <section id="changes" hidden>
-            <h3>Since the last audit</h3>
-            <div id="changes-body"></div>
-          </section>
-          <section id="issues" hidden>
-            <h3>Fix first</h3>
-            <ol id="issue-list"></ol>
-          </section>
-        </article>
-      </main>
-
-      <nav id="history" aria-labelledby="history-title" hidden>
-        <h2 id="history-title">Earlier audits</h2>
-        <ul id="history-list"></ul>
-      </nav>
-    </div>
+    <div id="root"></div>
+    <script type="module" src="/main.tsx"></script>
   </body>
 </html>
