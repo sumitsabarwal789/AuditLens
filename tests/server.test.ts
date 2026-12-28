@@ -24,9 +24,10 @@ async function call(name: string, args: Record<string, unknown>) {
   return { isError: result.isError === true, text };
 }
 
-test("offers the three tools", async () => {
+test("offers the four tools", async () => {
   const { tools } = await client.listTools();
   expect(tools.map((tool) => tool.name).sort()).toEqual([
+    "compare_audits",
     "get_audit_status",
     "get_report",
     "start_audit",
@@ -70,7 +71,8 @@ test("get_report returns the score and issues of a finished audit", async () => 
   const { text } = await call("get_report", { audit_id: id });
   expect(JSON.parse(text)).toMatchObject({
     status: "completed",
-    checks: [{ type: "performance", score: 57, issues: [{ title: "Slow", severity: "high" }] }],
+    checks: [{ type: "performance", score: 57 }],
+    issues: [{ check: "performance", title: "Slow", severity: "high" }],
   });
 });
 
@@ -92,4 +94,39 @@ test.each(["get_audit_status", "get_report"])("%s reports an unknown ID", async 
   const { isError, text } = await call(name, { audit_id: "nope" });
   expect(isError).toBe(true);
   expect(text).toMatch(/No audit with ID nope/);
+});
+
+function finishedAudit(score: number, url = "https://example.com"): string {
+  const id = createAudit(db, url);
+  const result = { type: "performance" as const, score, issues: [] };
+  saveCheck(db, id, { type: "performance", status: "completed", result });
+  finishAudit(db, id);
+  return id;
+}
+
+test("compare_audits compares with the previous audit of the page by default", async () => {
+  const before = finishedAudit(50);
+  const after = finishedAudit(80);
+  const { text } = await call("compare_audits", { audit_id: after });
+  expect(JSON.parse(text)).toMatchObject({
+    before: { audit_id: before },
+    after: { audit_id: after },
+    scores: [{ check: "performance", before: 50, after: 80, change: 30 }],
+  });
+});
+
+test("compare_audits says when there is nothing to compare with", async () => {
+  const { isError, text } = await call("compare_audits", { audit_id: finishedAudit(50) });
+  expect(isError).toBe(true);
+  expect(text).toMatch(/no earlier completed audit/);
+});
+
+test("compare_audits refuses audits of different pages", async () => {
+  const other = finishedAudit(50, "https://example.com/other");
+  const { isError, text } = await call("compare_audits", {
+    audit_id: finishedAudit(80),
+    previous_audit_id: other,
+  });
+  expect(isError).toBe(true);
+  expect(text).toMatch(/different pages/);
 });

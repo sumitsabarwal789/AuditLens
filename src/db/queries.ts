@@ -14,6 +14,7 @@ export interface Audit {
 }
 
 export interface ReportIssue {
+  check: CheckType;
   title: string;
   severity: Severity;
   element: string | null;
@@ -25,11 +26,12 @@ export interface ReportCheck {
   status: "completed" | "failed";
   score: number | null;
   error: string | null;
-  issues: ReportIssue[];
 }
 
 export interface Report extends Audit {
   checks: ReportCheck[];
+  /** The issues of all checks, most important first. */
+  issues: ReportIssue[];
 }
 
 /** Puts a page in the queue and returns the audit's ID. */
@@ -72,7 +74,7 @@ export function saveCheck(db: DatabaseSync, auditId: string, outcome: CheckOutco
       `INSERT INTO issues (check_id, title, severity, element, how_to_fix, priority)
        VALUES (?, ?, ?, ?, ?, ?)`,
     );
-    // Checks return their worst issue first. Step 5 replaces this with a priority across checks.
+    // Checks return their worst issue first. savePriorities ranks all checks together at the end.
     issues.forEach((issue, index) => {
       insertIssue.run(
         checkId,
@@ -83,6 +85,27 @@ export function saveCheck(db: DatabaseSync, auditId: string, outcome: CheckOutco
         index + 1,
       );
     });
+  });
+}
+
+export function getIssuesToRank(
+  db: DatabaseSync,
+  auditId: string,
+): { id: number; severity: Severity; checkScore: number }[] {
+  return db
+    .prepare(
+      `SELECT issues.id, severity, score AS checkScore
+       FROM issues JOIN checks ON checks.id = check_id
+       WHERE audit_id = ? ORDER BY issues.id`,
+    )
+    .all(auditId) as unknown as { id: number; severity: Severity; checkScore: number }[];
+}
+
+/** Saves the order of the issues, given their IDs with the most important first. */
+export function savePriorities(db: DatabaseSync, issueIds: number[]): void {
+  const update = db.prepare("UPDATE issues SET priority = ? WHERE id = ?");
+  inTransaction(db, () => {
+    issueIds.forEach((id, index) => update.run(index + 1, id));
   });
 }
 
@@ -127,19 +150,29 @@ export function getReport(db: DatabaseSync, id: string): Report | undefined {
   if (!audit) return undefined;
 
   const checks = db
-    .prepare("SELECT id, type, status, score, error FROM checks WHERE audit_id = ? ORDER BY id")
-    .all(id) as unknown as (Omit<ReportCheck, "issues"> & { id: number })[];
-  const selectIssues = db.prepare(
-    `SELECT title, severity, element, how_to_fix AS howToFix
-     FROM issues WHERE check_id = ? ORDER BY priority`,
-  );
-  return {
-    ...audit,
-    checks: checks.map(({ id: checkId, ...check }) => ({
-      ...check,
-      issues: selectIssues.all(checkId) as unknown as ReportIssue[],
-    })),
-  };
+    .prepare("SELECT type, status, score, error FROM checks WHERE audit_id = ? ORDER BY id")
+    .all(id) as unknown as ReportCheck[];
+  const issues = db
+    .prepare(
+      `SELECT type AS "check", title, severity, element, how_to_fix AS howToFix
+       FROM issues JOIN checks ON checks.id = check_id
+       WHERE audit_id = ? ORDER BY priority, issues.id`,
+    )
+    .all(id) as unknown as ReportIssue[];
+  return { ...audit, checks, issues };
+}
+
+/** Finds the last completed audit of the same page from before this one. */
+export function getPreviousAuditId(db: DatabaseSync, id: string): string | undefined {
+  const row = db
+    .prepare(
+      `SELECT older.id FROM audits AS older
+       JOIN audits AS current ON current.site_id = older.site_id AND older.rowid < current.rowid
+       WHERE current.id = ? AND older.status = 'completed'
+       ORDER BY older.rowid DESC LIMIT 1`,
+    )
+    .get(id);
+  return row && String(row.id);
 }
 
 // Saves everything `work` writes, or nothing if it throws.

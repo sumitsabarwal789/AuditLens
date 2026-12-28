@@ -1,41 +1,17 @@
 import type { Result } from "lighthouse";
 import { expect, test } from "vitest";
-import { checkPerformance, toCheckResult } from "../src/checks/performance.js";
+import { toCheckResult } from "../src/checks/lighthouse.js";
+import { checkPerformance, medianReport, performanceSeverity } from "../src/checks/performance.js";
+import { report } from "./fakeReport.js";
 
-interface FakeAudit {
-  group: string;
-  weight?: number;
-  score: number | null;
-  displayValue?: string;
-  description?: string;
-  details?: unknown;
-}
-
-// The parts of a Lighthouse 13 report that the check reads.
-function report(audits: Record<string, FakeAudit>, score: number | null = 0.8): Result {
-  return {
-    categories: {
-      performance: {
-        score,
-        auditRefs: Object.entries(audits).map(([id, a]) => ({
-          id,
-          group: a.group,
-          weight: a.weight ?? 0,
-        })),
-      },
-    },
-    audits: Object.fromEntries(
-      Object.entries(audits).map(([id, a]) => [id, { id, title: id, description: "", ...a }]),
-    ),
-  } as unknown as Result;
-}
+const toResult = (report: Result) => toCheckResult(report, "performance", performanceSeverity);
 
 test("turns the score into 0 to 100", () => {
-  expect(toCheckResult(report({}, 0.57))).toEqual({ type: "performance", score: 57, issues: [] });
+  expect(toResult(report({}, 0.57))).toEqual({ type: "performance", score: 57, issues: [] });
 });
 
 test("reports only what needs work", () => {
-  const { issues } = toCheckResult(
+  const { issues } = toResult(
     report({
       good: { group: "metrics", score: 0.9 },
       "not-applicable": { group: "insights", score: null },
@@ -47,7 +23,7 @@ test("reports only what needs work", () => {
 });
 
 test("ranks poor metrics above the advice for fixing them", () => {
-  const { issues } = toCheckResult(
+  const { issues } = toResult(
     report({
       "poor-main-metric": { group: "metrics", weight: 25, score: 0.49 },
       "poor-small-metric": { group: "metrics", weight: 10, score: 0.49 },
@@ -66,7 +42,7 @@ test("ranks poor metrics above the advice for fixing them", () => {
 });
 
 test("describes an issue in plain text with the element it is about", () => {
-  const { issues } = toCheckResult(
+  const { issues } = toResult(
     report({
       "Layout shift": {
         group: "insights",
@@ -99,7 +75,7 @@ test("describes an issue in plain text with the element it is about", () => {
 });
 
 test("names the file when an issue has no element", () => {
-  const { issues } = toCheckResult(
+  const { issues } = toResult(
     report({
       "Unused CSS": {
         group: "diagnostics",
@@ -114,9 +90,14 @@ test("names the file when an issue has no element", () => {
 test("fails instead of inventing a score when Lighthouse could not load the page", () => {
   const failed = report({}, null);
   failed.runtimeError = { code: "NO_FCP", message: "The page did not paint any content." };
-  expect(() => toCheckResult(failed)).toThrow(/did not paint any content/);
+  expect(() => toResult(failed)).toThrow(/did not paint any content/);
 });
 
 test("refuses a private address before opening Chrome", async () => {
   await expect(checkPerformance("http://127.0.0.1/")).rejects.toThrow(/private address/);
+});
+
+test("uses the middle of several runs, because scores swing", () => {
+  const runs = [report({}, 1), report({}, 0.5), report({}, 0.8)];
+  expect(medianReport(runs).categories.performance?.score).toBe(0.8);
 });

@@ -13,8 +13,8 @@ export function registerStartAudit(server: McpServer, db: DatabaseSync): void {
       title: "Start an audit",
       description:
         "Queue an audit of one public web page and return its audit ID at once. " +
-        "It currently tests loading speed. The audit runs in the background and usually takes " +
-        "under a minute: follow it with get_audit_status, then read the results with get_report.",
+        "It tests loading speed, accessibility, SEO and broken links. The audit runs in the " +
+        "background and usually takes one to two minutes: follow it with get_audit_status, then read the results with get_report.",
       inputSchema: z.object({
         url: z.string().describe("Full address of the page, such as https://example.com/pricing"),
       }),
@@ -26,7 +26,7 @@ export function registerStartAudit(server: McpServer, db: DatabaseSync): void {
       return jsonResult({
         audit_id: createAudit(db, url),
         status: "queued",
-        next_step: "Call get_audit_status in about 20 seconds.",
+        next_step: "Call get_audit_status in about a minute.",
       });
     },
   );

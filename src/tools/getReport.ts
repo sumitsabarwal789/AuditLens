@@ -11,7 +11,7 @@ export function registerGetReport(server: McpServer, db: DatabaseSync): void {
       title: "Get audit report",
       description:
         "Return the results of a finished audit: a score from 0 to 100 for each check, where 100 " +
-        "is best, and its issues, most important first, with how to fix them.",
+        "is best, and one list of all issues, most important first, with how to fix them.",
       inputSchema: auditIdInput,
       annotations: { readOnlyHint: true },
     },

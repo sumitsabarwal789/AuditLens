@@ -52,10 +52,20 @@ export async function assertPublicUrl(url: string): Promise<void> {
 
 /** Follows redirects, checking each stop, and returns the URL of the final page. */
 export async function assertSafeUrl(url: string, fetchPage: typeof fetch = fetch): Promise<string> {
+  return (await openSafely(url, "GET", fetchPage)).url;
+}
+
+/** Like assertSafeUrl, but also returns the status code of the final page. */
+export async function openSafely(
+  url: string,
+  method: "GET" | "HEAD",
+  fetchPage: typeof fetch = fetch,
+): Promise<{ url: string; status: number }> {
   let current = url;
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
     await assertPublicUrl(current);
     const response = await fetchPage(current, {
+      method,
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }).catch((cause: unknown) => {
@@ -63,8 +73,9 @@ export async function assertSafeUrl(url: string, fetchPage: typeof fetch = fetch
     });
     await response.body?.cancel();
 
-    const location = response.headers.get("location");
-    if (response.status < 300 || response.status > 399 || !location) return current;
+    const { status, headers } = response;
+    const location = headers.get("location");
+    if (status < 300 || status > 399 || !location) return { url: current, status };
     current = new URL(location, current).href;
   }
   throw new Error(`Too many redirects: ${url}`);

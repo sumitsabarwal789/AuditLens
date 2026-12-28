@@ -1,6 +1,9 @@
 // What every check returns, whichever tool it uses.
 export type CheckType = "performance" | "accessibility" | "seo" | "links";
-export type Severity = "critical" | "high" | "medium" | "low";
+
+/** Worst first. */
+export const severities = ["critical", "high", "medium", "low"] as const;
+export type Severity = (typeof severities)[number];
 
 export interface Issue {
   title: string;

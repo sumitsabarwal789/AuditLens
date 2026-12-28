@@ -21,7 +21,7 @@ test("the server starts from any folder, as an AI app would start it", async () 
         stderr: "ignore",
       }),
     );
-    expect((await client.listTools()).tools).toHaveLength(3);
+    expect((await client.listTools()).tools).toHaveLength(4);
   } finally {
     await client.close();
     rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

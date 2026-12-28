@@ -61,3 +61,22 @@ test("shows progress between checks", async () => {
 test("does nothing when no audit is waiting", async () => {
   expect(await processNextAudit(openDatabase(":memory:"), {})).toBeUndefined();
 });
+
+test("ranks issues of all checks together", async () => {
+  const { db, id } = await processOne({
+    performance: async () => ({
+      type: "performance",
+      score: 90,
+      issues: [{ title: "Unused CSS", severity: "low" }],
+    }),
+    links: async () => ({
+      type: "links",
+      score: 80,
+      issues: [{ title: "Broken link (404)", severity: "high" }],
+    }),
+  });
+  expect(getReport(db, id)?.issues.map((issue) => issue.title)).toEqual([
+    "Broken link (404)",
+    "Unused CSS",
+  ]);
+});

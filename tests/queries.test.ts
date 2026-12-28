@@ -57,17 +57,18 @@ test("the report has the saved scores and issues", () => {
   expect(queries.getReport(db, id)).toMatchObject({
     id,
     checks: [
+      { type: "performance", status: "completed", score: 57, error: null },
+      { type: "seo", status: "failed", score: null, error: "Timed out" },
+    ],
+    issues: [
       {
-        type: "performance",
-        status: "completed",
-        score: 57,
-        error: null,
-        issues: [
-          { title: "Slow", severity: "critical", element: "main > img", howToFix: "Shrink it" },
-          { title: "Unused CSS", severity: "low", element: null, howToFix: null },
-        ],
+        check: "performance",
+        title: "Slow",
+        severity: "critical",
+        element: "main > img",
+        howToFix: "Shrink it",
       },
-      { type: "seo", status: "failed", score: null, error: "Timed out", issues: [] },
+      { check: "performance", title: "Unused CSS", severity: "low", element: null, howToFix: null },
     ],
   });
 });
@@ -113,4 +114,18 @@ test("fails audits that a stopped worker left running, and no others", () => {
 test("an unknown audit has no status and no report", () => {
   expect(queries.getAudit(db, "nope")).toBeUndefined();
   expect(queries.getReport(db, "nope")).toBeUndefined();
+});
+
+test("the previous audit is the last completed one of the same page", () => {
+  const url = "https://example.com/";
+  const older = queries.createAudit(db, url);
+  const previous = queries.createAudit(db, url);
+  const failed = queries.createAudit(db, url);
+  const otherPage = queries.createAudit(db, "https://example.com/other");
+  const current = queries.createAudit(db, url);
+  const later = queries.createAudit(db, url);
+  for (const id of [older, previous, otherPage, current, later]) queries.finishAudit(db, id);
+  queries.finishAudit(db, failed, "Broke");
+  expect(queries.getPreviousAuditId(db, current)).toBe(previous);
+  expect(queries.getPreviousAuditId(db, older)).toBeUndefined();
 });

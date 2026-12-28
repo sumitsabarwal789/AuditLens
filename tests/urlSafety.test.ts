@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { assertPublicUrl, assertSafeUrl } from "../src/core/urlSafety.js";
+import { assertPublicUrl, assertSafeUrl, openSafely } from "../src/core/urlSafety.js";
 
 // Stands in for the network: each URL listed here redirects to its value.
 function fakeFetch(redirects: Record<string, string>): typeof fetch {
@@ -63,4 +63,15 @@ test("gives up on a redirect loop", async () => {
   await expect(assertSafeUrl("http://93.184.215.14/", fetchPage)).rejects.toThrow(
     /Too many redirects/,
   );
+});
+
+test("reports the status of the page that redirects lead to", async () => {
+  const fetchPage: typeof fetch = async (input) =>
+    String(input).endsWith("/old")
+      ? new Response(null, { status: 301, headers: { location: "/gone" } })
+      : new Response(null, { status: 404 });
+  expect(await openSafely("http://93.184.215.14/old", "HEAD", fetchPage)).toEqual({
+    url: "http://93.184.215.14/gone",
+    status: 404,
+  });
 });
