@@ -10,6 +10,7 @@ export default defineConfig({
     emptyOutDir: true,
     rolldownOptions: {
       // Fixed names, because the server only serves the files it knows (see ../server.ts).
+      // The font of style.css becomes style.woff2.
       output: { entryFileNames: "app.js", assetFileNames: "style[extname]" },
     },
   },

@@ -10,12 +10,20 @@ let audits: AuditDetails[];
 let refusal: string | undefined;
 let isServerRunning: boolean;
 let startedUrls: string[];
+let isSystemDark: boolean;
 
 beforeEach(() => {
   audits = [];
   refusal = undefined;
   isServerRunning = true;
   startedUrls = [];
+  isSystemDark = false;
+  window.localStorage.clear();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: isSystemDark,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   window.history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", async (path: string, options?: RequestInit) => {
     if (!isServerRunning) throw new TypeError("Failed to fetch");
@@ -85,7 +93,7 @@ test("the landing page links to earlier audits only when there are any", async (
   await userEvent.click(await screen.findByRole("link", { name: "Your audits" }));
   await heading("example.com");
   await userEvent.click(screen.getByRole("link", { name: "AuditLens" }));
-  expect(await screen.findByText("What it checks")).toBeTruthy();
+  await heading("What it checks");
   unmount();
 
   audits = [];
@@ -232,3 +240,28 @@ test("says when AuditLens has stopped, and recovers when it is back", async () =
   isServerRunning = true;
   await waitFor(() => heading("example.com"), { timeout: 4000 });
 }, 10_000);
+
+const theme = () => document.documentElement.dataset.theme;
+
+test.each([
+  [false, "light"],
+  [true, "dark"],
+])("starts with the computer's own setting (dark: %s)", (isDark, expected) => {
+  isSystemDark = isDark;
+  render(<App />);
+  expect(theme()).toBe(expected);
+});
+
+test("switches between light and dark, and remembers it on every page", async () => {
+  audits = [audit()];
+  const { unmount } = render(<App />);
+  await userEvent.click(screen.getByRole("button", { name: "Switch to dark mode" }));
+  expect(theme()).toBe("dark");
+  unmount();
+
+  openAudit("a1");
+  render(<App />);
+  expect(theme()).toBe("dark");
+  await userEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
+  expect(theme()).toBe("light");
+});

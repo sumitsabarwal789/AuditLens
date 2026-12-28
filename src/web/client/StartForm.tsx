@@ -35,7 +35,7 @@ export function StartForm({ inputRef, error, isStarting, onStart }: Props) {
           value={url}
           onChange={(event) => setUrl(event.target.value)}
         />
-        <button type="submit" disabled={isStarting}>
+        <button type="submit" className="with-arrow" disabled={isStarting}>
           Run audit
         </button>
       </div>

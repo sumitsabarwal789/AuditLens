@@ -20,7 +20,7 @@ npm test
 npm run web
 ```
 
-Open http://localhost:4321, paste the address of a page and press "Run audit". The report opens on its own page, next to your earlier audits. Leave the terminal open while you use it. This also starts the worker, so you do not need `npm run worker`. Only your computer can open the page.
+Open http://localhost:4321, paste the address of a page and press "Run audit". The report opens on its own page, next to your earlier audits. The sun or moon button switches between light and dark. Leave the terminal open while you use it. This also starts the worker, so you do not need `npm run worker`. Only your computer can open the page.
 
 To change the page itself, use `npm run dev` instead. It opens on another address, which it prints, and shows your changes as you save them.
 

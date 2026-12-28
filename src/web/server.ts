@@ -35,7 +35,7 @@ export function createWebServer(db: DatabaseSync, pageFolder?: string): Server {
     res.setHeader(
       "content-security-policy",
       "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
-        "img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     );
     res.setHeader("x-content-type-options", "nosniff");
     res.setHeader("cache-control", "no-store");
@@ -66,7 +66,8 @@ async function handle(
 
   const file = files.get(path);
   if (file) {
-    res.setHeader("content-type", `${file.type}; charset=utf-8`).end(file.content);
+    const charset = file.type.startsWith("text/") ? "; charset=utf-8" : "";
+    res.setHeader("content-type", file.type + charset).end(file.content);
     return;
   }
   if (path === "/api/audits") {
@@ -136,5 +137,6 @@ function readPage(folder: string): PageFiles {
     ["/", read("index.html", "text/html")],
     ["/app.js", read("app.js", "text/javascript")],
     ["/style.css", read("style.css", "text/css")],
+    ["/style.woff2", read("style.woff2", "font/woff2")],
   ]);
 }

@@ -18,7 +18,7 @@ let pageFolder: string;
 beforeEach(async () => {
   db = openDatabase(":memory:");
   pageFolder = mkdtempSync(join(tmpdir(), "auditlens-")); // stands in for the built page
-  for (const name of ["index.html", "app.js", "style.css"]) {
+  for (const name of ["index.html", "app.js", "style.css", "style.woff2"]) {
     writeFileSync(join(pageFolder, name), name);
   }
   server = createWebServer(db, pageFolder);
@@ -50,6 +50,7 @@ test.each([
   ["/", "text/html"],
   ["/app.js", "text/javascript"],
   ["/style.css", "text/css"],
+  ["/style.woff2", "font/woff2"],
 ])("serves %s", async (path, type) => {
   const response = await get(path);
   expect(response.status).toBe(200);

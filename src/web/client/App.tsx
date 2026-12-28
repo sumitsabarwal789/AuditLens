@@ -6,11 +6,14 @@ import { EarlierAudits } from "./EarlierAudits.js";
 import { Landing } from "./Landing.js";
 import { Report } from "./Report.js";
 import { StartForm } from "./StartForm.js";
+import { ThemeToggle } from "./ThemeToggle.js";
 import { useAudit } from "./useAudit.js";
 import { useAuditId } from "./useAuditId.js";
+import { useTheme } from "./useTheme.js";
 
 export function App() {
   const id = useAuditId();
+  const [theme, toggleTheme] = useTheme();
   const [audits, setAudits] = useState<AuditSummary[]>([]);
   const [startError, setStartError] = useState("");
   const [isStarting, setIsStarting] = useState(false);
@@ -48,14 +51,20 @@ export function App() {
   const startForm = (
     <StartForm inputRef={input} error={startError} isStarting={isStarting} onStart={start} />
   );
-  if (!id) return <Landing startForm={startForm} newestId={audits[0]?.id} />;
+  const themeToggle = <ThemeToggle theme={theme} onToggle={toggleTheme} />;
+  if (!id) {
+    return <Landing startForm={startForm} themeToggle={themeToggle} newestId={audits[0]?.id} />;
+  }
 
   return (
     <>
       <header className="top">
-        <h1 className="brand">
-          <a href="#">AuditLens</a>
-        </h1>
+        <div className="top-row">
+          <h1 className="brand">
+            <a href="#">AuditLens</a>
+          </h1>
+          {themeToggle}
+        </div>
         {startForm}
       </header>
       <div className="columns">
