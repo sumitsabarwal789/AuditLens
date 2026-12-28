@@ -5,7 +5,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { openDatabase } from "../src/db/client.js";
-import { createAudit, finishAudit, listAudits } from "../src/db/queries.js";
+import {
+  claimNextAudit,
+  createAudit,
+  finishAudit,
+  getPreviousAuditId,
+  listAudits,
+} from "../src/db/queries.js";
 import { createWebServer } from "../src/web/server.js";
 
 const ana = { email: "ana@example.com", password: "correct horse" };
@@ -105,26 +111,36 @@ test("a login ends after a month", async () => {
   expect(await get("/api/me", cookie)).toEqual({ user: null });
 });
 
-test("people see their own audits, not each other's", async () => {
+test("audits need an account", async () => {
+  const id = createAudit(db, "https://example.com");
+  const response = await post("/api/audits", { url: "93.184.215.14" });
+  expect(response.status).toBe(401);
+  expect(claimNextAudit(db)?.id).toBe(id); // the refused one is not in the queue
+  expect(claimNextAudit(db)).toBeUndefined();
+  for (const path of ["/api/audits", `/api/audits/${id}`]) {
+    expect((await fetch(address + path)).status).toBe(401);
+  }
+});
+
+test("people see their own audits and those of this computer, not each other's", async () => {
   const [anaCookie, benCookie] = [await signUp(ana), await signUp(ben)];
-  const url = "93.184.215.14";
+  const url = "https://93.184.215.14/";
   const start = async (cookie: string) =>
     ((await (await post("/api/audits", { url }, cookie)).json()) as { id: string }).id;
-  const [open, anas, bens] = [await start(""), await start(anaCookie), await start(benCookie)];
+  const shared = createAudit(db, url); // for example from an AI app, which has no account
+  const [anas, bens] = [await start(anaCookie), await start(benCookie)];
 
   const ids = async (cookie: string) =>
     (await get("/api/audits", cookie)).map(({ id }: { id: string }) => id);
-  expect(await ids("")).toEqual([open]);
-  expect(await ids(anaCookie)).toEqual([anas]);
-  expect(await ids(benCookie)).toEqual([bens]);
-
+  expect(await ids(anaCookie)).toEqual([anas, shared]);
+  expect(await ids(benCookie)).toEqual([bens, shared]);
   expect((await get(`/api/audits/${anas}`, anaCookie)).id).toBe(anas);
-  for (const cookie of ["", benCookie]) {
-    expect(await get(`/api/audits/${anas}`, cookie)).toEqual({ error: "Not found" });
-  }
-  // The same page, but an audit is only compared with the owner's own.
-  for (const id of [open, anas, bens]) finishAudit(db, id);
-  expect((await get(`/api/audits/${bens}`, benCookie)).comparison).toBeNull();
+  expect(await get(`/api/audits/${anas}`, benCookie)).toEqual({ error: "Not found" });
+
+  // All three are of the same page, but nobody is compared with someone else's audit.
+  for (const id of [shared, anas, bens]) finishAudit(db, id);
+  expect(getPreviousAuditId(db, bens)).toBe(shared);
+  expect(getPreviousAuditId(db, shared)).toBeUndefined();
 });
 
 test("a database from before accounts keeps its audits", () => {

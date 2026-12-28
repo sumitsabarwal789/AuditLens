@@ -1,7 +1,7 @@
 -- sites -> audits -> checks -> issues
 -- users -> sessions, and users -> audits
 
--- People with an account. AuditLens also works without one.
+-- People with an account. The web page needs one, the AI apps and the command line do not.
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
   email TEXT NOT NULL UNIQUE, -- in lower case

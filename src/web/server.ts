@@ -1,5 +1,5 @@
 // Serves the web page and the data it shows. Meant for this computer only.
-// An account is optional. Audits started with one can only be seen by that person.
+// Audits need an account. People see their own, and those of the AI apps on this computer.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -83,20 +83,25 @@ async function handle(
     res.setHeader("content-type", file.type + charset).end(file.content);
     return;
   }
-  const user = getUser(db, req);
-  const userId = user?.id ?? null;
-  if (path === "/api/me") return sendJson(res, 200, toMe(user));
+  if (path === "/api/me") return sendJson(res, 200, toMe(getUser(db, req)));
   if (path === "/api/audits") {
-    return sendJson(res, 200, listAudits(db, userId) satisfies AuditSummary[]);
+    return sendJson(res, 200, listAudits(db, requireUser(db, req).id) satisfies AuditSummary[]);
   }
 
   const id = /^\/api\/audits\/([\w-]+)$/.exec(path)?.[1];
-  const report = id && canSeeAudit(db, id, userId) && getReport(db, id);
+  if (!id) throw new HttpError(404, "Not found");
+  const report = canSeeAudit(db, id, requireUser(db, req).id) && getReport(db, id);
   if (!report) throw new HttpError(404, "Not found");
   const previousId = report.status === "completed" && getPreviousAuditId(db, report.id);
   const previous = previousId ? getReport(db, previousId) : undefined;
   const comparison = previous ? compareReports(previous, report) : null;
   sendJson(res, 200, { ...report, comparison } satisfies AuditDetails);
+}
+
+function requireUser(db: DatabaseSync, req: IncomingMessage): User {
+  const user = getUser(db, req);
+  if (!user) throw new HttpError(401, "Log in to use AuditLens.");
+  return user;
 }
 
 function toMe(user: User | undefined): Me {
@@ -118,6 +123,7 @@ async function startAudit(db: DatabaseSync, req: IncomingMessage): Promise<strin
   if (typeof text !== "string") throw new HttpError(400, "Send the address as text.");
   const input = text.trim();
   if (!input) throw new HttpError(400, "Enter the address of a page.");
+  const user = requireUser(db, req);
   // People often leave out https://
   const url = /^[a-z][a-z\d+.-]*:\/\//i.test(input) ? input : `https://${input}`;
   try {
@@ -125,7 +131,7 @@ async function startAudit(db: DatabaseSync, req: IncomingMessage): Promise<strin
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : String(error));
   }
-  return createAudit(db, url, getUser(db, req)?.id);
+  return createAudit(db, url, user.id);
 }
 
 function sendJson(res: ServerResponse, status: number, value: unknown): void {

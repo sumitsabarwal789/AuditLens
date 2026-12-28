@@ -22,7 +22,7 @@ npm run web
 
 Open http://localhost:4321, paste the address of a page and press "Run audit". The report opens on its own page, next to a sidebar with your earlier audits. The button at the top of the sidebar folds it. The sun or moon button switches between light and dark. Leave the terminal open while you use it. This also starts the worker, so you do not need `npm run worker`. Only your computer can open the page.
 
-An account is optional. When you are logged in, you see only the audits that you started with that account. When you are not, you see the audits that were started without one, including those from an AI app or the command line. Accounts are saved in the database on your computer. There is no way yet to reset a forgotten password.
+You need an account to run audits on the page. If you press "Run audit" before logging in, the audit starts once you have. You see your own audits, and those that were started without an account, such as from an AI app or the command line. Accounts are saved in the database on your computer. There is no way yet to reset a forgotten password.
 
 To change the page itself, use `npm run dev` instead. It opens on another address, which it prints, and shows your changes as you save them.
 

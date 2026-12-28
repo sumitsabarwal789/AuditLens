@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditSummary, Me } from "../apiTypes.js";
 import { AccountButton } from "./AccountButton.js";
 import { AccountCard } from "./AccountCard.js";
-import { getAudits, getMe, startAudit } from "./api.js";
+import { ApiError, getAudits, getMe, startAudit } from "./api.js";
 import { Landing } from "./Landing.js";
 import { Report } from "./Report.js";
 import { Sidebar } from "./Sidebar.js";
@@ -20,6 +20,8 @@ export function App() {
   const [startError, setStartError] = useState("");
   const [isStarting, setIsStarting] = useState(false);
   const [user, setUser] = useState<Me["user"]>(null);
+  // A page to audit that is waiting for someone to log in.
+  const [waitingUrl, setWaitingUrl] = useState<string>();
   const [isCardOpen, setIsCardOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
@@ -27,7 +29,6 @@ export function App() {
     // If the server cannot be reached, keep the list as it was. The report or the form says so.
     getAudits().then(setAudits, () => {});
   }, []);
-  useEffect(loadAudits, [loadAudits]);
   useEffect(() => {
     // If the server cannot be reached, the form says so.
     getMe().then(
@@ -35,7 +36,10 @@ export function App() {
       () => {},
     );
   }, []);
-  const { audit, error } = useAudit(id, loadAudits);
+  useEffect(() => {
+    if (user) loadAudits();
+  }, [user, loadAudits]);
+  const { audit, error } = useAudit(id, user?.email, loadAudits);
 
   // An audit opens at the top, also when it was started further down the landing page.
   useEffect(() => {
@@ -51,6 +55,12 @@ export function App() {
       window.location.hash = (await startAudit(url)).id;
       return true;
     } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 401) {
+        setUser(null); // the login may have ended since the page was opened
+        setWaitingUrl(url);
+        setIsCardOpen(true);
+        return false;
+      }
       setStartError(reason instanceof Error ? reason.message : String(reason));
       input.current?.focus();
       return false;
@@ -63,7 +73,7 @@ export function App() {
     setUser(newUser);
     if (!newUser) window.location.hash = ""; // the audit on screen may belong to the account
     setAudits([]); // each person has their own
-    loadAudits();
+    if (newUser && waitingUrl) start(waitingUrl);
   }
 
   const startForm = (
@@ -74,7 +84,11 @@ export function App() {
     <AccountCard
       isOpen={isCardOpen}
       user={user}
-      onClose={() => setIsCardOpen(false)}
+      isForAudit={waitingUrl !== undefined}
+      onClose={() => {
+        setIsCardOpen(false);
+        setWaitingUrl(undefined);
+      }}
       onChange={changeUser}
     />
   );

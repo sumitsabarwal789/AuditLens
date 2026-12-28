@@ -134,12 +134,12 @@ export function Landing({ startForm, themeToggle, accountButton, newestId }: Pro
               explains how to connect it. Then ask, for example:
             </p>
             <blockquote>Audit https://example.com and tell me what to fix first.</blockquote>
-            <p>Audits you start there show up here too, while you are not logged in.</p>
+            <p>Audits you start there show up here too.</p>
           </div>
         </section>
       </main>
 
-      <footer>Your audits are saved on this computer. You can use AuditLens with or without an account.</footer>
+      <footer>Your account and audits are saved on this computer.</footer>
     </div>
   );
 }

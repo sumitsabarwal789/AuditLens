@@ -11,8 +11,8 @@ interface State {
   error?: string;
 }
 
-/** `onLoad` must stay the same function between renders. */
-export function useAudit(id: string, onLoad: () => void): State {
+/** Tries again when `email`, the person who is logged in, changes. `onLoad` must stay the same. */
+export function useAudit(id: string, email: string | undefined, onLoad: () => void): State {
   const [state, setState] = useState<State>({});
 
   useEffect(() => {
@@ -29,8 +29,11 @@ export function useAudit(id: string, onLoad: () => void): State {
         if (isWaiting(audit)) timer = window.setTimeout(load, POLL_MS);
       } catch (error) {
         if (!isCurrent) return;
-        if (error instanceof ApiError && error.status === 404) {
-          setState({ error: "This audit does not exist." });
+        const status = error instanceof ApiError ? error.status : undefined;
+        if (status === 404 || status === 401) {
+          setState({
+            error: status === 404 ? "This audit does not exist." : "Log in to see this audit.",
+          });
           return;
         }
         const message = error instanceof Error ? error.message : String(error);
@@ -44,7 +47,7 @@ export function useAudit(id: string, onLoad: () => void): State {
       isCurrent = false;
       window.clearTimeout(timer);
     };
-  }, [id, onLoad]);
+  }, [id, email, onLoad]);
 
   return state;
 }

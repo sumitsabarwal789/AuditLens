@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -7,7 +8,14 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { CheckType, Issue } from "../src/checks/types.js";
 import { openDatabase } from "../src/db/client.js";
-import { claimNextAudit, createAudit, finishAudit, saveCheck } from "../src/db/queries.js";
+import {
+  claimNextAudit,
+  createAudit,
+  createSession,
+  createUser,
+  finishAudit,
+  saveCheck,
+} from "../src/db/queries.js";
 import { createWebServer } from "../src/web/server.js";
 
 let db: DatabaseSync;
@@ -15,8 +23,13 @@ let server: ReturnType<typeof createWebServer>;
 let port: number;
 let pageFolder: string;
 
+// These tests are about audits, so someone is logged in. See accounts.test.ts for logging in.
+const cookie = "auditlens-session=test";
+
 beforeEach(async () => {
   db = openDatabase(":memory:");
+  const user = createUser(db, "ana@example.com", "unused")!;
+  createSession(db, user.id, createHash("sha256").update("test").digest("hex"), 1);
   pageFolder = mkdtempSync(join(tmpdir(), "auditlens-")); // stands in for the built page
   for (const name of ["index.html", "app.js", "style.css", "style.woff2"]) {
     writeFileSync(join(pageFolder, name), name);
@@ -31,11 +44,11 @@ afterEach(() => {
   rmSync(pageFolder, { recursive: true, force: true });
 });
 
-const get = (path: string) => fetch(`http://127.0.0.1:${port}${path}`);
+const get = (path: string) => fetch(`http://127.0.0.1:${port}${path}`, { headers: { cookie } });
 const post = (body: string, headers: Record<string, string> = {}) =>
   fetch(`http://127.0.0.1:${port}/api/audits`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers },
+    headers: { "content-type": "application/json", cookie, ...headers },
     body,
   });
 

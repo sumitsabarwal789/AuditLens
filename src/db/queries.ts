@@ -44,7 +44,7 @@ const selectAudit = `
          audits.created_at AS createdAt, finished_at AS finishedAt
   FROM audits JOIN sites ON sites.id = site_id`;
 
-/** Puts a page in the queue and returns the audit's ID. Without an owner, everyone can see it. */
+/** Puts a page in the queue and returns the audit's ID. Without an owner, everyone with an account can see it. */
 export function createAudit(
   db: DatabaseSync,
   url: string,
@@ -170,24 +170,25 @@ export function getReport(db: DatabaseSync, id: string): Report | undefined {
 
 export type AuditWithScores = Audit & { scores: Partial<Record<CheckType, number>> };
 
-/** Whether this person may see the audit. Pass null for someone without an account. */
-export function canSeeAudit(db: DatabaseSync, id: string, userId: number | null): boolean {
+/** Whether this person may see the audit: their own, or one that was started without an account. */
+export function canSeeAudit(db: DatabaseSync, id: string, userId: number): boolean {
   const sql = "SELECT 1 FROM audits WHERE id = ? AND (owner_id IS NULL OR owner_id = ?)";
   return db.prepare(sql).get(id, userId) !== undefined;
 }
 
 /**
- * Lists the owner's latest audits with the score of each check that has one, newest first.
- * Without an owner, it lists the audits that were started without an account.
+ * Lists the latest audits that this person may see, newest first, with the score of each check
+ * that has one. Without a person, only those that were started without an account.
  */
 export function listAudits(
   db: DatabaseSync,
-  ownerId: number | null = null,
+  userId: number | null = null,
   limit = 30,
 ): AuditWithScores[] {
   const audits = db
-    .prepare(`${selectAudit} WHERE owner_id IS ? ORDER BY audits.rowid DESC LIMIT ?`)
-    .all(ownerId, limit) as unknown as Audit[];
+    .prepare(`${selectAudit}
+       WHERE owner_id IS NULL OR owner_id = ? ORDER BY audits.rowid DESC LIMIT ?`)
+    .all(userId, limit) as unknown as Audit[];
   const selectScores = db.prepare(
     "SELECT type, score FROM checks WHERE audit_id = ? AND score IS NOT NULL",
   );
@@ -197,14 +198,14 @@ export function listAudits(
   }));
 }
 
-/** Finds the same owner's last completed audit of the same page from before this one. */
+/** Finds the page's last completed audit from before this one, but never someone else's. */
 export function getPreviousAuditId(db: DatabaseSync, id: string): string | undefined {
   const row = db
     .prepare(
       `SELECT older.id FROM audits AS older
        JOIN audits AS current ON current.site_id = older.site_id AND older.rowid < current.rowid
        WHERE current.id = ? AND older.status = 'completed'
-         AND older.owner_id IS current.owner_id
+         AND (older.owner_id IS NULL OR older.owner_id = current.owner_id)
        ORDER BY older.rowid DESC LIMIT 1`,
     )
     .get(id);

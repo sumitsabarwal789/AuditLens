@@ -4,10 +4,10 @@ import type { Me } from "../apiTypes.js";
 import { logIn, logOut, signUp } from "./api.js";
 
 const texts = {
-  login: { title: "Welcome back", intro: "Log in to see your own audits.", submit: "Log in" },
+  login: { title: "Welcome back", intro: "Log in to run audits and see your reports.", submit: "Log in" },
   signup: {
     title: "Create your account",
-    intro: "Your audits stay in your own list.",
+    intro: "You need one to run audits. Your reports stay private to you.",
     submit: "Create account",
   },
 } as const;
@@ -15,17 +15,20 @@ const texts = {
 interface Props {
   isOpen: boolean;
   user: Me["user"];
+  /** Someone wanted to run an audit, which continues after logging in. */
+  isForAudit: boolean;
   onClose: () => void;
   /** Called with the person who logged in, or with null after logging out. */
   onChange: (user: Me["user"]) => void;
 }
 
-export function AccountCard({ isOpen, user, onClose, onChange }: Props) {
+export function AccountCard({ isOpen, user, isForAudit, onClose, onChange }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<keyof typeof texts>("login");
   const [wasOpen, setWasOpen] = useState(isOpen);
   const [shownUser, setShownUser] = useState(user);
+  const [isLeaving, setIsLeaving] = useState(false); // asking whether to log out
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isShown, setIsShown] = useState(false);
@@ -36,7 +39,10 @@ export function AccountCard({ isOpen, user, onClose, onChange }: Props) {
   // Shows who was logged in when it opened, so that the card does not change while it closes.
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
-    if (isOpen) setShownUser(user);
+    if (isOpen) {
+      setShownUser(user);
+      setIsLeaving(false);
+    }
   }
 
   useEffect(() => {
@@ -97,25 +103,50 @@ export function AccountCard({ isOpen, user, onClose, onChange }: Props) {
             <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
           </svg>
         </button>
-        <h2 id="account-title">{shownUser ? "Your account" : text.title}</h2>
+        <h2 id="account-title">
+          {!shownUser ? text.title : isLeaving ? "Log out?" : "Your account"}
+        </h2>
         {shownUser ? (
           <>
-            <p>
-              Logged in as <strong>{shownUser.email}</strong>
-            </p>
+            {isLeaving ? (
+              <p id="logout-warning">
+                You cannot run audits or see your reports until you log in again. Nothing is
+                deleted.
+              </p>
+            ) : (
+              <p>
+                Logged in as <strong>{shownUser.email}</strong>
+              </p>
+            )}
             {errorText}
-            <button
-              type="button"
-              className="with-arrow"
-              disabled={isSending}
-              onClick={() => send(logOut)}
-            >
-              Log out
-            </button>
+            {isLeaving ? (
+              <div className="choices">
+                <button
+                  type="button"
+                  autoFocus
+                  aria-describedby="logout-warning"
+                  onClick={() => setIsLeaving(false)}
+                >
+                  Stay logged in
+                </button>
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={isSending}
+                  onClick={() => send(logOut)}
+                >
+                  Log out
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="with-arrow" onClick={() => setIsLeaving(true)}>
+                Log out
+              </button>
+            )}
           </>
         ) : (
           <>
-            <p>{text.intro}</p>
+            <p>{isForAudit ? "Log in or sign up to run this audit." : text.intro}</p>
             <div className="modes">
               {(["login", "signup"] as const).map((name) => (
                 <button

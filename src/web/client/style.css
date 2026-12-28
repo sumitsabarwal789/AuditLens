@@ -290,6 +290,23 @@ code {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+/* Staying logged in or not */
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+.choices button {
+  min-height: 3rem;
+  padding: 0.5rem;
+  border-radius: 12px;
+}
+.choices .danger {
+  border-color: var(--poor);
+  background: none;
+  color: var(--poor);
+}
 /* Log in or sign up: the chosen one looks raised. */
 .modes {
   display: grid;

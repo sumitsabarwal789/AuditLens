@@ -29,7 +29,7 @@ beforeEach(() => {
   isServerRunning = true;
   startedUrls = [];
   isSystemDark = false;
-  user = null;
+  user = { email: "ana@example.com" };
   sent = [];
   window.localStorage.clear();
   vi.stubGlobal("matchMedia", () => ({
@@ -48,6 +48,7 @@ beforeEach(() => {
         user = path === "/api/logout" ? null : { email: body.email };
         return Response.json({ user });
       }
+      if (!user) return Response.json({ error: "Log in" }, { status: 401 });
       const { url } = body;
       startedUrls.push(url);
       const id = `started-${startedUrls.length}`;
@@ -55,6 +56,7 @@ beforeEach(() => {
       return Response.json({ id }, { status: 201 });
     }
     if (path === "/api/me") return Response.json({ user });
+    if (!user) return Response.json({ error: "Log in" }, { status: 401 });
     if (path === "/api/audits") return Response.json(audits.map(summary));
     const found = audits.find(({ id }) => path === `/api/audits/${id}`);
     return found ? Response.json(found) : Response.json({ error: "Not found" }, { status: 404 });
@@ -297,6 +299,7 @@ const submit = (name: string) =>
   userEvent.click(card().getByText(name, { selector: "[type=submit]" }));
 
 test("logs in from a card, and out again", async () => {
+  user = null;
   render(<App />);
   expect(screen.queryByRole("dialog")).toBeNull();
   await openCard();
@@ -307,6 +310,14 @@ test("logs in from a card, and out again", async () => {
     await screen.findByRole("button", { name: "Your account: ana@example.com" }),
   );
   expect(card().getByText("ana@example.com")).toBeTruthy();
+  expect(card().queryByLabelText("Password")).toBeNull(); // no way to log in twice
+
+  // It asks first.
+  await userEvent.click(card().getByRole("button", { name: "Log out" }));
+  await userEvent.click(card().getByRole("button", { name: "Stay logged in" }));
+  expect(sent).toHaveLength(1);
+  await userEvent.click(card().getByRole("button", { name: "Log out" }));
+  expect(card().getByRole("heading", { name: "Log out?" })).toBeTruthy();
   await userEvent.click(card().getByRole("button", { name: "Log out" }));
   await screen.findByRole("button", { name: "Log in or sign up" });
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -317,6 +328,7 @@ test("logs in from a card, and out again", async () => {
 });
 
 test("signs up from the same card", async () => {
+  user = null;
   render(<App />);
   await openCard();
   await userEvent.click(card().getByRole("button", { name: "Sign up" }));
@@ -328,6 +340,7 @@ test("signs up from the same card", async () => {
 });
 
 test("the card says what is wrong, and forgets the password when closed", async () => {
+  user = null;
   refusal = "This email and password do not match.";
   render(<App />);
   await openCard();
@@ -358,6 +371,30 @@ test("the sidebar lists the audits by day, marks the open one and can be folded"
 
   await userEvent.click(sidebar.getByRole("button", { name: "Fold the sidebar" }));
   await userEvent.click(sidebar.getByRole("button", { name: "Open the sidebar" }));
-  await userEvent.click(sidebar.getByRole("button", { name: "Log in or sign up" }));
+  await userEvent.click(sidebar.getByRole("button", { name: /^Your account/ }));
   expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
+test("asks to log in before an audit, then starts it", async () => {
+  user = null;
+  render(<App />);
+  await userEvent.type(screen.getByLabelText("Page to audit"), "example.com{Enter}");
+  expect(await card().findByText("Log in or sign up to run this audit.")).toBeTruthy();
+  expect(startedUrls).toEqual([]);
+  await fillIn("ana@example.com", "correct horse");
+  await submit("Log in");
+  await heading("example.com");
+  expect(startedUrls).toEqual(["example.com"]);
+});
+
+test("an audit from a link opens after logging in", async () => {
+  user = null;
+  audits = [audit()];
+  openAudit("a1");
+  render(<App />);
+  await screen.findByText("Log in to see this audit.");
+  await openCard();
+  await fillIn("ana@example.com", "correct horse");
+  await submit("Log in");
+  await heading("example.com");
 });
