@@ -52,7 +52,7 @@ export function Footer({ sections, isLoggedIn, onOpenSection, onOpenAccount }: P
           </ul>
         </div>
       </div>
-      <p className="foot-note">Your account and audits are saved on this computer.</p>
+      <p className="foot-note">Fix the first problem, then run the audit again.</p>
       <svg viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true">
         <path fill="#ee8379" d="M500 200C680 20 960 0 1180 200Z" />
         <path fill="#17305c" d="M0 40C200 50 420 120 640 200H0ZM1440 10C1240 30 1080 110 900 200H1440Z" />
