@@ -68,15 +68,34 @@ function summary({ comparison, issues, checks, ...rest }: AuditDetails): AuditSu
 const heading = (name: string) => screen.findByRole("heading", { level: 2, name });
 const row = (name: string) => screen.getByText(name, { selector: ".score-name" }).closest("li")!;
 
-test("a first visit explains what to do", async () => {
+const openAudit = (id: string) => window.history.replaceState(null, "", `/#${id}`);
+
+test("the landing page says what AuditLens does and shows an example report", async () => {
   render(<App />);
-  expect(await screen.findByText(/Paste the address of a public page/)).toBeTruthy();
-  expect(screen.queryByText("Earlier audits")).toBeNull();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/fix first/);
   expect(document.activeElement).toBe(screen.getByLabelText("Page to audit"));
+  const example = within(screen.getByRole("region", { name: /example\.com/ }));
+  expect(example.getByText("Accessibility", { selector: ".score-name" })).toBeTruthy();
+  expect(example.getByText("Fix first")).toBeTruthy();
 });
 
-test("shows the newest audit, with a rating for each score", async () => {
+test("the landing page links to earlier audits only when there are any", async () => {
   audits = [audit()];
+  const { unmount } = render(<App />);
+  await userEvent.click(await screen.findByRole("link", { name: "Your audits" }));
+  await heading("example.com");
+  await userEvent.click(screen.getByRole("link", { name: "AuditLens" }));
+  expect(await screen.findByText("What it checks")).toBeTruthy();
+  unmount();
+
+  audits = [];
+  render(<App />);
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Your audits" })).toBeNull());
+});
+
+test("shows an audit, with a rating for each score", async () => {
+  audits = [audit()];
+  openAudit("a1");
   render(<App />);
   await heading("example.com");
   expect(row("Speed").textContent).toContain("Good95");
@@ -92,7 +111,7 @@ test("starts an audit and follows it until it is done", async () => {
   await userEvent.type(input, "https://example.com/{Enter}");
   expect(await screen.findByText(/Waiting to start/)).toBeTruthy();
   expect(startedUrls).toEqual(["https://example.com/"]);
-  expect(input.value).toBe("");
+  expect(screen.getByLabelText<HTMLInputElement>("Page to audit").value).toBe("");
   expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
 
   audits[0] = audit({
@@ -124,6 +143,7 @@ test("explains why a page cannot be audited, and keeps what was typed", async ()
 
 test("run again audits the same page", async () => {
   audits = [audit()];
+  openAudit("a1");
   render(<App />);
   await userEvent.click(await screen.findByRole("button", { name: "Run again" }));
   expect(await screen.findByText(/Waiting to start/)).toBeTruthy();
@@ -132,6 +152,7 @@ test("run again audits the same page", async () => {
 
 test("the back button returns to the audit from before", async () => {
   audits = [audit(), audit({ id: "a2", url: "https://other.com/" })];
+  openAudit("a1");
   render(<App />);
   await heading("example.com");
   await userEvent.click(screen.getByRole("link", { name: /other\.com/ }));
@@ -160,6 +181,7 @@ test("shows what changed since the last audit", async () => {
       },
     }),
   ];
+  openAudit("a1");
   render(<App />);
   expect(await screen.findByText(/Speed rose from 62 to 95, SEO fell from 40 to 30\./)).toBeTruthy();
   expect(screen.getByText("Broken link (404): https://example.com/old")).toBeTruthy();
@@ -183,6 +205,7 @@ test("shows text from audited sites as text, and only links to web addresses", a
       ],
     }),
   ];
+  openAudit("a1");
   const { container } = render(<App />);
   const list = within((await screen.findByText("Fix first")).closest("section")!);
   expect(list.getByText('<img src="x"> needs', { exact: false })).toBeTruthy();
@@ -194,7 +217,7 @@ test("shows text from audited sites as text, and only links to web addresses", a
 });
 
 test("says when an audit does not exist", async () => {
-  window.history.replaceState(null, "", "/#nope");
+  openAudit("nope");
   render(<App />);
   expect(await screen.findByText("This audit does not exist.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
@@ -202,7 +225,7 @@ test("says when an audit does not exist", async () => {
 
 test("says when AuditLens has stopped, and recovers when it is back", async () => {
   audits = [audit()];
-  window.history.replaceState(null, "", "/#a1");
+  openAudit("a1");
   isServerRunning = false;
   render(<App />);
   expect(await screen.findByText(/AuditLens is not running/)).toBeTruthy();

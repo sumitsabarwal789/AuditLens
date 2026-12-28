@@ -1,8 +1,9 @@
-// The whole page: the form, the audit on screen and the list of earlier audits.
+// Shows the landing page, or an audit when the address has one.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditSummary } from "../apiTypes.js";
 import { getAudits, startAudit } from "./api.js";
 import { EarlierAudits } from "./EarlierAudits.js";
+import { Landing } from "./Landing.js";
 import { Report } from "./Report.js";
 import { StartForm } from "./StartForm.js";
 import { useAudit } from "./useAudit.js";
@@ -10,23 +11,23 @@ import { useAuditId } from "./useAuditId.js";
 
 export function App() {
   const id = useAuditId();
-  const [audits, setAudits] = useState<AuditSummary[]>();
+  const [audits, setAudits] = useState<AuditSummary[]>([]);
   const [startError, setStartError] = useState("");
   const [isStarting, setIsStarting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const loadAudits = useCallback(() => {
-    // If the server cannot be reached, the report says so. Keep the list as it was.
-    getAudits().then(setAudits, () => setAudits((current) => current ?? []));
+    // If the server cannot be reached, keep the list as it was. The report or the form says so.
+    getAudits().then(setAudits, () => {});
   }, []);
   useEffect(loadAudits, [loadAudits]);
   const { audit, error } = useAudit(id, loadAudits);
 
-  // Without an audit in the address, show the newest. Replacing the address keeps the back button useful.
-  const newestId = audits?.[0]?.id;
+  // An audit opens at the top, also when it was started further down the landing page.
   useEffect(() => {
-    if (!id && newestId) window.location.replace(`#${newestId}`);
-  }, [id, newestId]);
+    setStartError("");
+    window.scrollTo(0, 0);
+  }, [id]);
 
   /** Returns whether the audit was started. */
   async function start(url: string): Promise<boolean> {
@@ -44,25 +45,26 @@ export function App() {
     }
   }
 
+  const startForm = (
+    <StartForm inputRef={input} error={startError} isStarting={isStarting} onStart={start} />
+  );
+  if (!id) return <Landing startForm={startForm} newestId={audits[0]?.id} />;
+
   return (
     <>
       <header className="top">
-        <h1>AuditLens</h1>
-        <StartForm inputRef={input} error={startError} isStarting={isStarting} onStart={start} />
+        <h1 className="brand">
+          <a href="#">AuditLens</a>
+        </h1>
+        {startForm}
       </header>
       <div className="columns">
         <main>
-          {!id && audits?.length === 0 && (
-            <p id="empty">
-              Paste the address of a public page to test its speed, accessibility, SEO and links. It
-              takes one to two minutes.
-            </p>
-          )}
-          {id && (audit || error) && (
+          {(audit || error) && (
             <Report audit={audit} error={error} isStarting={isStarting} onStart={start} />
           )}
         </main>
-        {audits && audits.length > 0 && <EarlierAudits audits={audits} currentId={id} />}
+        {audits.length > 0 && <EarlierAudits audits={audits} currentId={id} />}
       </div>
     </>
   );

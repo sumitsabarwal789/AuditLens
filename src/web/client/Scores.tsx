@@ -4,7 +4,9 @@ import type { ReportCheck } from "../../db/queries.js";
 import type { AuditDetails } from "../apiTypes.js";
 import { checkNames, checkTypes, isWaiting } from "./format.js";
 
-export function Scores({ audit }: { audit: AuditDetails }) {
+type Props = { audit: Pick<AuditDetails, "status" | "checks" | "comparison"> };
+
+export function Scores({ audit }: Props) {
   const find = (type: string) => audit.checks.find((check) => check.type === type);
   const nextType = checkTypes.find((type) => !find(type));
 

@@ -5,7 +5,7 @@ import { checkNames } from "./format.js";
 
 export function IssueList({ issues }: { issues: ReportIssue[] }) {
   return (
-    <section>
+    <section className="issues">
       <h3>Fix first</h3>
       <ol id="issue-list">
         {issues.length === 0 && <li className="none">These tests found nothing to fix.</li>}
