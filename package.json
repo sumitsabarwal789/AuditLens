@@ -1,0 +1,28 @@
+{
+  "name": "auditlens-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server that audits a web page and says what to fix first",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "db:init": "node --env-file-if-exists=.env --import tsx src/db/init.ts",
+    "check": "node --env-file-if-exists=.env --import tsx src/check.ts",
+    "server": "node --env-file-if-exists=.env --import tsx src/server.ts",
+    "worker": "node --env-file-if-exists=.env --import tsx src/worker.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "chrome-launcher": "^1.2.3",
+    "lighthouse": "^13.9.1",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
