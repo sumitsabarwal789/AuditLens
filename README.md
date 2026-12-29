@@ -2,7 +2,18 @@
 
 Checks a web page for speed, accessibility, SEO and broken links, then says what to fix first. Use it from a page in your browser, or from an AI app through MCP.
 
-**Status:** ready to use on your own computer, with four checks, a web page and four MCP tools.
+**[Try it live](https://auditlens-production-b4a55ae6.up.railway.app)**: paste the address of a page and run an audit. You do not need an account.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/landing-dark.png">
+  <img src="docs/landing-light.png" alt="The AuditLens start page, with a field for the address of a page and an example report below it">
+</picture>
+
+A report on a W3C demo page that was made with accessibility problems on purpose:
+
+![An AuditLens report with scores for speed, accessibility, SEO and links, and a list of what to fix first](docs/report.png)
+
+**Status:** ready to use online or on your own computer, with four checks, a web page and four MCP tools.
 
 ## Setup
 
@@ -175,6 +186,7 @@ The server saves a job and answers at once. The worker does the slow testing and
 | `src/db/` | Database tables and queries |
 | `tests/` | Automated tests |
 | `Dockerfile`, `docker/` | For running it on a server |
+| `docs/` | Screenshots for this README |
 | `data/` | The database file (not committed) |
 
 ## Build order
